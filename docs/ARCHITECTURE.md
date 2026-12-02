@@ -1604,9 +1604,10 @@ strings remain compatible; current cleanup uses `sqlite`, `verifying`, `complete
 document fencing/purge. Data in retired, untouched graph stores is outside the SQL receipt's erasure claim.
 See [permanent deletion](deal-permanent-deletion.md).
 
-PostgreSQL mutations take a transaction-scoped advisory lock for the selected schema on one
-pooled connection. This preserves aggregate ordering across cooperating processes while row
-constraints, revision checks and worker fences remain at the point of use. The fresh deployment
+PostgreSQL mutations coordinate affected resources with row locks, constraints, revision checks
+and worker fences on one pooled connection per transaction. There is no schema-wide runtime
+transaction advisory lock, so independent deals can commit concurrently within the active writer.
+The fresh deployment
 requires no graph store; retired graph stores and binaries are neither migrated nor deleted. Client adapters expose acceptance/polling
 and session-scoped invalidation for workspace/document/chat caches and notebook links. The shared
 Deals table shows owners a three-dot menu beside the project name. Its Delete deal confirmation
@@ -1805,12 +1806,14 @@ repositories map the resulting client error to their storage error at the reposi
   writes check that session and fail closed after ownership loss until restart. Schema
   initialization/validation runs under its dedicated startup-only advisory lock before lease registration.
   Each lease registers a fresh `postgres_writer_generation` in `app_metadata`; write transactions
-  lock and verify it immediately before commit. Takeover updates that row outside the aggregate
-  lock, fencing older in-flight writes, and waits for any transaction already at its commit fence.
-- Mutations use READ COMMITTED and a transaction-scoped advisory lock derived from the selected
-  schema. This intentionally retains aggregate write serialization across processes. Authorization,
-  revisions, activity, file claims, leases and deletion checkpoints share the same connection and
-  transaction. Independent-deal parallel writers remain a future optimization.
+  take a shared row lock and verify it immediately before commit. Takeover replaces the generation,
+  fencing older in-flight writes, and waits for transactions already at their commit fence.
+- Mutations use READ COMMITTED with resource row locks, conditional revisions and constraints.
+  Independent deals can commit concurrently; no schema-wide runtime transaction lock remains.
+  Authorization, revisions, activity, file claims, leases and deletion checkpoints share the same
+  connection and transaction. Document admissions alone lock the `document_job_admission` row in
+  `app_metadata` while checking global/per-actor queue capacity and idempotency. This short lock
+  does not serialize document publication or other domain writes.
 - Aggregate reads use REPEATABLE READ, READ ONLY on one pooled connection; the wrapper rejects
   mutation attempts. Both single-query and aggregate reads use the ordinary pool without writer
   session pings, ownership/generation checks or explicit row locks, including at snapshot commit.
@@ -1822,10 +1825,9 @@ repositories map the resulting client error to their storage error at the reposi
   RETURNING and integer lease deadlines evaluated against the database clock. All read APIs reject
   locking queries and mutations before executing them; READ ONLY transactions also reject the
   explicit lock/returning APIs. Generated numeric INSERT IDs use query metadata rather than SQL
-  suffix inspection. Production mutations still take the global advisory lock and writer fence
+  suffix inspection. Production mutations retain the application writer lease/generation fence
   above. Resource revisions and domain coordination are implemented as described below; durable
-  distributed claims/publication and removal of global write controls remain pending. Multiple
-  application instances are not enabled.
+  distributed claims/publication remain pending. Multiple application instances are not enabled.
 - Database calls never block on an async runtime from synchronous wrappers. Template preparation,
   native previews, Office, filesystem and expensive parsing/rendering retain blocking-pool offload.
   Template retrieval offloads stored JSON decoding/normalization, image externalization/hydration,
@@ -2005,9 +2007,10 @@ questions. An uncertain response after commit still requires a reload/review bef
 Clients capture the revision of the loaded/submitted content, preserve drafts after conflicts, and
 never silently replay against a newer revision. Destructive confirmations retain the displayed target
 revision and require a fresh review after conflict. The desktop gateway validates the revision shape
-as well as Axum. Independent-pool integration tests disable only the global advisory function in their
-isolated test schema to exercise row coordination and CAS. These tests do not establish distributed
-worker or remote publication safety; the production global write controls remain necessary.
+as well as Axum. Independent-pool integration tests share a real application writer lease and use
+production transactions to exercise row coordination and CAS without advisory-function overrides.
+These tests do not establish distributed worker or remote publication safety; the application
+writer lease/generation fence remains necessary.
 
 ### 9.2 Canonical document chunks and search
 
@@ -2058,7 +2061,7 @@ The historical `sqliteCommitted` field means this complete PostgreSQL commit. Se
 | Notebook edit buffers and save tracking | Session-scoped module/external-store memory | Survives routes; clears on reload/auth changes; saved content reloads from PostgreSQL, unsaved edits are lost |
 | Frontend activity log | Module store mirrored to `sessionStorage` | Tab/webview session and reloads within it; max 400 entries |
 
-Durable jobs recover across process restarts. Global writer ownership/serialization remains required; this is not general multi-instance support.
+Durable jobs recover across process restarts. Application writer ownership/generation fencing remains required; this is not general multi-instance support.
 
 ## 10. Core request flows
 
@@ -2718,7 +2721,7 @@ enabled until the replacement is ready. This change does not publish the workflo
 | Search | Atomic document SQL storage with exact cosine and native GIN ranking | Large-corpus relevance/load and BM25 alternative comparisons remain unmeasured; hybrid stays opt-in |
 | Reindex tooling | One-time scope tool removed after local cutover; exact-byte retry remains | Another legacy store requires offline maintenance; no general rebuild from canonical PostgreSQL data |
 | Logical versioning | Changed-content upload receives a new `file_id` | Normal product ingestion does not create version 2 for a revision |
-| Document jobs | SQL inputs, attempt fencing, terminal replay and polled SSE | Uncheckpointed provider calls may repeat after restart; global writer controls remain |
+| Document jobs | SQL inputs, attempt fencing, terminal replay and polled SSE | Uncheckpointed provider calls may repeat after restart; single application writer lease remains |
 | Template catalog | The embedded engine uses the shared durable product PostgreSQL database | Embedded imports are private to their authenticated owner and survive restart; unassigned older records are preserved but hidden; no graph projection or startup reconciliation exists |
 | Assistant chat | PostgreSQL transcript with authenticated ownership; no stale-stream recovery, provider quotas, moderation, or attachment reuse | Not safe for public production exposure; a process crash can leave a pending row and uploaded bytes are not reusable |
 | Upload limits | Some routes validate 50 MB after Axum's 2 MB default | Effective contract differs by route |

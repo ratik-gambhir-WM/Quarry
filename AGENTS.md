@@ -207,13 +207,14 @@ request -> router -> handler -> service -> repository/client
 - One application writer lease is retained by the pool's dedicated session through router and
   detached-worker clones. Writes fail closed on ownership loss. Reads use ordinary pooled
   connections with no writer-session ping, ownership/generation check or explicit row lock,
-  including at snapshot commit. Aggregate writes additionally
-  use a schema-scoped transaction advisory lock and retained revision/lease guards; read aggregates
-  use a repeatable-read snapshot. Keep helpers on the same transaction/connection.
-  Typed resource locks, mutation RETURNING and database-clock deadlines are available in the query
-  layer; read-only runners reject locking SELECT and mutations. Global write controls remain until
-  durable worker claims/recovery and remote-publication safeguards are implemented and verified. Do not infer
-  multi-instance support from independent reads or test-only unguarded transaction fixtures.
+  including at snapshot commit. Aggregate writes use resource row locks, conditional revisions,
+  lease guards and constraints at READ COMMITTED; there is no schema-wide runtime transaction lock.
+  Read aggregates use a repeatable-read snapshot. Keep helpers on the same transaction/connection.
+  Document queue admissions alone lock one `app_metadata` row to enforce shared queue limits;
+  other resource writes do not acquire that row. Typed resource locks, mutation RETURNING and
+  database-clock deadlines are available in the query layer; read-only runners reject locking
+  SELECT and mutations. The single application writer lease/generation fence remains; concurrent
+  transactions do not establish support for multiple application instances.
 - Template lexical search uses indexed Unicode 6.1 field frequencies and FTS5-compatible weighted
   BM25 in PostgreSQL. Preserve captured lexical parity fixtures, owner filters and stable ties;
   template semantic ranking is exact SQL cosine with the existing fusion/tie policy in Rust.

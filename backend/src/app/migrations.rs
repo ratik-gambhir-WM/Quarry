@@ -5,7 +5,7 @@ use sqlx::Row;
 use thiserror::Error;
 const SCHEMA: &str = include_str!("schema.sql");
 const VERSION: i64 = 6;
-// Startup only. Runtime guards are retained separately until worker/remote cutover.
+// Startup/reset only. Runtime transactions use row locks and writer fencing.
 const SCHEMA_INITIALIZATION_LOCK: i64 = 0x51756172727a;
 const INTEGRITY_VIEWS: [&str; 3] = [
     "document_search_integrity",
@@ -181,7 +181,7 @@ pub async fn reset_product_schema(
     let drained: bool = sqlx::query_scalar(
         "SELECT pg_try_advisory_xact_lock(hashtextextended(current_schema(),$1))",
     )
-    .bind(crate::adapters::postgres::client::WRITE_LOCK + 1)
+    .bind(crate::adapters::postgres::client::WRITER_LOCK)
     .fetch_one(&mut *tx)
     .await?;
     if !drained {
@@ -193,10 +193,6 @@ pub async fn reset_product_schema(
     // also excludes startup, and must be refused rather than waited out.
     sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended(current_schema(),$1))")
         .bind(SCHEMA_INITIALIZATION_LOCK)
-        .execute(&mut *tx)
-        .await?;
-    sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended(current_schema(),$1))")
-        .bind(crate::adapters::postgres::client::WRITE_LOCK)
         .execute(&mut *tx)
         .await?;
     // Retired product tables are accepted only by this explicitly invoked reset.

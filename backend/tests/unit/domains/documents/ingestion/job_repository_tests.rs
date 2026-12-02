@@ -15,6 +15,38 @@ fn input(content: &str) -> UploadedDocument {
         bytes: content.as_bytes().to_vec(),
     }
 }
+
+#[tokio::test]
+async fn concurrent_admissions_preserve_actor_capacity_and_same_input_replay() {
+    let db = database().await;
+    let jobs = repository(db.clone());
+    let results = futures_util::future::join_all((0..12).map(|n| {
+        let jobs = &jobs;
+        async move {
+            jobs.admit("DEAL-SQL".into(), 1, input(&format!("parallel-{n}")), true)
+                .await
+        }
+    }))
+    .await;
+    assert_eq!(results.iter().filter(|result| result.is_ok()).count(), 8);
+    assert!(results
+        .iter()
+        .filter_map(|result| result.as_ref().err())
+        .all(|error| matches!(error, RepositoryError::Capacity)));
+    // Existing accepted inputs replay even at capacity, without adding jobs.
+    let admitted = results.iter().position(Result::is_ok).unwrap();
+    let content = format!("parallel-{admitted}");
+    let (one, two) = tokio::join!(
+        jobs.admit("DEAL-SQL".into(), 1, input(&content), true),
+        jobs.admit("DEAL-SQL".into(), 1, input(&content), true),
+    );
+    assert_eq!(one.unwrap().0, two.unwrap().0);
+    let count: i64 = sqlx::query_scalar("SELECT count(*) FROM document_jobs")
+        .fetch_one(db.pool())
+        .await
+        .unwrap();
+    assert_eq!(count, 8);
+}
 #[tokio::test]
 async fn cancelled_sync_requests_expire_release_capacity_and_retry_with_fenced_attempts() {
     let db = database().await;

@@ -199,7 +199,7 @@ async fn independent_reader_pool_remains_usable_after_writer_pool_closes() {
 }
 
 #[tokio::test]
-async fn reads_finish_while_an_unrelated_write_holds_the_global_guard() {
+async fn reads_finish_while_an_unrelated_write_is_uncommitted() {
     let (writer, reader) = clients().await;
     let (written, ready) = tokio::sync::oneshot::channel();
     let (release, released) = tokio::sync::oneshot::channel();

@@ -1,7 +1,5 @@
-//! Bounded asynchronous PostgreSQL I/O. All aggregate writes share a database-scoped
-//! transaction advisory lock; readers use repeatable-read, read-only snapshots.
-//! The conservative write ordering preserves the old aggregate invariants across
-//! processes without assuming that a connection pool serializes writers. Reads
+//! Bounded asynchronous PostgreSQL I/O. Transactions coordinate through resource row
+//! locks, conditional mutations and constraints, retaining the application writer fence. Reads
 //! depend only on their pooled connection, never on application writer ownership.
 use super::query::{QueryKind, SqlBuilderError, SqlQuery};
 pub use super::row::{Row, SqlRow};
@@ -15,7 +13,7 @@ use std::{future::Future, sync::Arc};
 use thiserror::Error;
 use tokio::sync::Mutex;
 
-pub const WRITE_LOCK: i64 = 0x517561727279;
+pub const WRITER_LOCK: i64 = 0x51756172727a;
 const WRITER_GENERATION_KEY: &str = "postgres_writer_generation";
 #[derive(Debug, Error)]
 pub enum PostgresError {
@@ -145,15 +143,14 @@ impl PostgresClient {
         let owned: bool = sqlx::query_scalar(
             "SELECT pg_try_advisory_lock(hashtextextended(current_schema(),$1))",
         )
-        .bind(WRITE_LOCK + 1)
+        .bind(WRITER_LOCK)
         .fetch_one(&mut *connection)
         .await?;
         if !owned {
             return Err(PostgresError::WriterBusy);
         }
         let generation = uuid::Uuid::new_v4().to_string();
-        // This ownership update deliberately bypasses the aggregate write lock: a new
-        // owner must fence an old transaction that is still holding that lock. A
+        // A new owner must fence old transactions that are still running. A
         // transaction already at its commit fence holds this row until it finishes,
         // so takeover cannot return before that commit/rollback is resolved.
         sqlx::query(
@@ -274,13 +271,8 @@ impl PostgresClient {
         Fut: Future<Output = Result<T, E>>,
     {
         self.ensure_writer_lease().await?;
-        let mut transaction = self.pool.begin().await.map_err(PostgresError::from)?;
-        sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended(current_schema(),$1))")
-            .bind(WRITE_LOCK)
-            .execute(&mut *transaction)
-            .await
-            .map_err(PostgresError::from)?;
-        // Pool acquisition and the aggregate lock may have waited through takeover.
+        let transaction = self.pool.begin().await.map_err(PostgresError::from)?;
+        // Pool acquisition may have waited through takeover.
         self.ensure_writer_lease().await?;
         self.execute_transaction(transaction, false, op).await
     }
