@@ -9,6 +9,7 @@ use thiserror::Error;
 const SCHEMA_VERSION: &str = "1";
 const CATALOG_ASSETS: &[&str] = &[
     "document_summary.md",
+    "document_classification.md",
     "diligence_review.md",
     "system/research_agent.md",
     "system/assistant_chat.md",
@@ -25,11 +26,12 @@ pub enum PromptId {
     TechnologyDiligence,
     ProductApplicationDeepDive,
     ImageDescription,
+    DocumentClassification,
     AssistantChatDefault,
 }
 
 impl PromptId {
-    pub const ALL: [Self; 11] = [
+    pub const ALL: [Self; 12] = [
         Self::DefaultResponse,
         Self::DefaultInstructions,
         Self::DealExtractionSystem,
@@ -40,6 +42,7 @@ impl PromptId {
         Self::TechnologyDiligence,
         Self::ProductApplicationDeepDive,
         Self::ImageDescription,
+        Self::DocumentClassification,
         Self::AssistantChatDefault,
     ];
 
@@ -55,6 +58,7 @@ impl PromptId {
             Self::TechnologyDiligence => "technology-diligence",
             Self::ProductApplicationDeepDive => "product-application-deep-dive",
             Self::ImageDescription => "image-description",
+            Self::DocumentClassification => "document-classification",
             Self::AssistantChatDefault => "assistant-chat-default",
         }
     }
@@ -69,6 +73,7 @@ impl PromptId {
                 "system/research_agent.md"
             }
             Self::AssistantChatDefault => "system/assistant_chat.md",
+            Self::DocumentClassification => "document_classification.md",
             Self::DealExtractionSystem | Self::DealExtractionRequest => "diligence_review.md",
             Self::SummarySystem
             | Self::CliSummarySystem

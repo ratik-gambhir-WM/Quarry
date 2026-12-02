@@ -4,7 +4,9 @@ use std::path::Path;
 use crate::{
     adapters::postgres::client::PostgresClient,
     app::migrations::migrate,
-    domains::documents::{ingestion::persistence::build_file_persistence_input, model::Document},
+    domains::documents::{
+        ingestion::document_commit::build_file_persistence_input, model::Document,
+    },
     shared::ids::{document_id_from_content, file_version_id, sha256_hex},
 };
 
@@ -76,7 +78,17 @@ async fn persist_file_blob(
     document: &Document,
     file_bytes: Vec<u8>,
 ) -> Result<PersistedFileIdentity, String> {
-    let mut file_persistence = build_file_persistence_input(deal_id, 1, document, file_bytes)?;
+    let mut file_persistence = build_file_persistence_input(
+        deal_id,
+        1,
+        document,
+        file_bytes,
+        Some(&crate::domains::documents::model::DocumentClassification {
+            primary_category_id: Some("sdlc".into()),
+            secondary_category_id: None,
+            text_truncated: false,
+        }),
+    )?;
     file_persistence.manifest = Some(
         crate::domains::documents::store::identity::IdentityManifest {
             derivation_version: 2,
@@ -197,6 +209,14 @@ async fn persists_a_complete_file_aggregate_and_returns_the_logical_file_id() {
     assert_eq!(metadata["documentId"], document.document_id);
     assert_eq!(metadata["sourceType"], "pdf");
     assert_eq!(metadata["tokenCount"], 42);
+    assert_eq!(
+        metadata["renderedPdfPath"],
+        document.rendered_pdf_path.as_deref().unwrap()
+    );
+    assert_eq!(
+        metadata["classification"],
+        serde_json::json!({"primaryCategoryId":"sdlc","secondaryCategoryId":null,"textTruncated":false})
+    );
     assert_eq!(stored.5, expected_version_id);
     assert_eq!(stored.6, 1);
     assert_eq!(stored.7, "application/pdf");
@@ -372,6 +392,17 @@ async fn identical_retry_is_idempotent_and_can_restore_that_version_as_current()
             Ok(versions)
          }).await
         .unwrap();
+    let metadata: String =
+        sqlx::query_scalar("SELECT metadata_json FROM quarry_files WHERE file_id='file-versions'")
+            .fetch_one(state.pool())
+            .await
+            .unwrap();
+    let metadata: serde_json::Value = serde_json::from_str(&metadata).unwrap();
+    assert_eq!(metadata["documentId"], first.document_id);
+    assert_eq!(
+        metadata["classification"],
+        serde_json::json!({"primaryCategoryId":"sdlc","secondaryCategoryId":null,"textTruncated":false})
+    );
     assert_eq!(versions[0], (1, first.content_hash, 1));
     assert_eq!(versions[1], (2, second.content_hash, 0));
 }
@@ -670,7 +701,8 @@ async fn collaborators_keep_attribution_and_upload_activity_on_idempotent_retry(
     let bytes = b"collaborator bytes".to_vec();
     let doc = document("shared-file", DEAL_ID, "shared.pdf", &bytes);
     let input = |actor| {
-        let mut input = build_file_persistence_input(DEAL_ID, actor, &doc, bytes.clone()).unwrap();
+        let mut input =
+            build_file_persistence_input(DEAL_ID, actor, &doc, bytes.clone(), None).unwrap();
         input.manifest = Some(
             crate::domains::documents::store::identity::IdentityManifest {
                 derivation_version: 2,
@@ -759,5 +791,33 @@ impl DocumentStore {
             None,
         )
         .await
+    }
+}
+
+#[test]
+fn classification_metadata_accepts_old_rows_and_rejects_malformed_non_null_values() {
+    for metadata in [
+        r#"{}"#,
+        r#"{"classification":null,"documentId":"synthetic"}"#,
+    ] {
+        assert_eq!(decode_classification(metadata).unwrap(), None);
+    }
+    let valid = serde_json::json!({"primaryCategoryId":"sdlc","secondaryCategoryId":null,"textTruncated":false});
+    assert!(
+        decode_classification(&serde_json::json!({"classification":valid}).to_string())
+            .unwrap()
+            .is_some()
+    );
+    for value in [
+        serde_json::json!({}),
+        serde_json::json!({"textTruncated":false}),
+        serde_json::json!({"primaryCategoryId":"unknown","secondaryCategoryId":null,"textTruncated":false}),
+        serde_json::json!({"primaryCategoryId":null,"secondaryCategoryId":"sdlc","textTruncated":false}),
+        serde_json::json!({"primaryCategoryId":"sdlc","secondaryCategoryId":"sdlc","textTruncated":false}),
+        serde_json::json!("private invalid metadata"),
+    ] {
+        let error = decode_classification(&serde_json::json!({"classification":value}).to_string())
+            .unwrap_err();
+        assert!(!error.to_string().contains("private invalid metadata"));
     }
 }

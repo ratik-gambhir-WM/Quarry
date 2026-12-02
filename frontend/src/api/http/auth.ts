@@ -6,7 +6,7 @@ import type {
   QuarryApi,
 } from "../../contracts/quarryApi";
 
-import { requestJson } from "./transport";
+import { requestJson, requestPrivateJson } from "./transport";
 
 export const httpAuthApi: Pick<
   QuarryApi,
@@ -16,26 +16,16 @@ export const httpAuthApi: Pick<
   | "logout"
 > = {
   login: (input: LoginInput) =>
-    requestJson<SessionResponse>(
+    requestPrivateJson<SessionResponse>(
+      "POST",
       "/api/v1/auth/login",
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(input),
-      },
-      undefined,
-      false,
+      input,
     ),
   register: (input: RegisterInput) =>
-    requestJson<SessionResponse>(
+    requestPrivateJson<SessionResponse>(
+      "POST",
       "/api/v1/auth/register",
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(input),
-      },
-      undefined,
-      false,
+      input,
     ),
   currentUser: () =>
     requestJson<CurrentUserResponse>(

@@ -27,6 +27,7 @@ use rig::{
     streaming::{Item, StreamEvent},
     Model, ProviderError,
 };
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use tracing::instrument::WithSubscriber;
 
@@ -46,9 +47,37 @@ pub(super) const CHAT_IDLE_TIMEOUT: Duration = Duration::from_secs(45);
 const CHAT_MAX_DURATION: Duration = Duration::from_secs(10 * 60);
 const MAX_CHAT_RESPONSE_BYTES: usize = 8 * 1024 * 1024;
 
+#[derive(Serialize)]
+pub(crate) struct DecisionChoice {
+    pub value: &'static str,
+    pub description: String,
+}
+
+#[derive(Serialize)]
+pub(crate) struct DecisionQuestion {
+    #[serde(rename = "type")]
+    pub kind: &'static str,
+    pub name: &'static str,
+    pub instructions: String,
+    pub choices: Vec<DecisionChoice>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub(crate) enum DecisionAnswer {
+    Choice { name: String, choice: String },
+    Refusal {},
+}
+
+#[derive(Deserialize)]
+struct DecisionsResponse {
+    answers: Vec<DecisionAnswer>,
+}
+
 #[derive(Clone)]
 pub struct OpenAiClient {
     provider: OpenAI,
+    http: reqwest::Client,
     embedding_dimensions: NonZeroUsize,
     prompts: Arc<PromptCatalog>,
 }
@@ -107,19 +136,85 @@ pub enum ResponsesFileInput<'a> {
 }
 
 impl OpenAiClient {
-    pub fn new(api_key: impl Into<String>, prompts: Arc<PromptCatalog>) -> Self {
+    pub fn new(
+        api_key: impl Into<String>,
+        prompts: Arc<PromptCatalog>,
+        http: reqwest::Client,
+    ) -> Self {
         Self {
             provider: RigOpenAiConfig::new(api_key.into()).client(),
+            http,
             embedding_dimensions: DEFAULT_EMBEDDING_DIMENSIONS,
             prompts,
         }
     }
 
-    pub fn from_config(config: &OpenAiConfig, prompts: Arc<PromptCatalog>) -> Self {
+    pub fn from_config(
+        config: &OpenAiConfig,
+        prompts: Arc<PromptCatalog>,
+        http: reqwest::Client,
+    ) -> Self {
         Self {
             provider: RigOpenAiConfig::new(config.api_key.expose()).client(),
+            http,
             embedding_dimensions: config.embedding_dimensions,
             prompts,
+        }
+    }
+
+    pub(crate) async fn decide(
+        &self,
+        text: &str,
+        questions: &[DecisionQuestion],
+    ) -> Result<Vec<DecisionAnswer>, String> {
+        const MAX_RESPONSE_BYTES: usize = 64 * 1024;
+        let operation = async {
+            let config = self.provider.config();
+            let mut response = self
+                .http
+                .post(format!(
+                    "{}/decisions",
+                    config.base_url.as_str().trim_end_matches('/')
+                ))
+                .bearer_auth(config.api_key.expose())
+                .json(&json!({
+                    "model": "gpt-6-luna",
+                    "input": [{"role": "user", "content": text}],
+                    "questions": questions,
+                }))
+                .send()
+                .await
+                .map_err(|_| "request")?;
+            if !response.status().is_success() {
+                return Err("status");
+            }
+            if response
+                .content_length()
+                .is_some_and(|length| length > MAX_RESPONSE_BYTES as u64)
+            {
+                return Err("response_size");
+            }
+            let mut body = Vec::new();
+            while let Some(bytes) = response.chunk().await.map_err(|_| "response_body")? {
+                if bytes.len() > MAX_RESPONSE_BYTES - body.len() {
+                    return Err("response_size");
+                }
+                body.extend_from_slice(&bytes);
+            }
+            serde_json::from_slice::<DecisionsResponse>(&body)
+                .map(|response| response.answers)
+                .map_err(|_| "decode")
+        };
+        match tokio::time::timeout(CHAT_IDLE_TIMEOUT, operation).await {
+            Ok(Ok(answers)) => Ok(answers),
+            failure => {
+                let category = match failure {
+                    Ok(Err(category)) => category,
+                    _ => "timeout",
+                };
+                tracing::warn!(api = "openai.decisions", category, "OpenAI call failed");
+                Err("OpenAI decisions request failed".into())
+            }
         }
     }
 

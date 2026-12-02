@@ -1,5 +1,7 @@
 # Quarry agent guide
 
+**DO NOT OVERENGINEER. START WITH THE SIMPLEST CORRECT IMPLEMENTATION. LESS IS BETTER.**
+
 This file governs the entire repository. Read it before changing code, then read the
 project-local skill that matches the task and the relevant sections of
 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
@@ -24,16 +26,30 @@ Code is the final authority. The root README is a product overview; use
 [`Getting Started.md`](Getting%20Started.md) for developer onboarding. Preserve the implemented
 desktop API gateway; do not reintroduce the older “save command only” model.
 
-## Scope and simplicity
+## Mandatory simplicity rules — apply to every task
 
-- Follow the requested scope. A storage migration authorizes the storage migration, not an
-  accompanying redesign or unrelated performance work.
-- Do not overengineer. Use the smallest direct implementation that meets the current request.
-  Do not add speculative caches, request coalescing, frameworks, configuration knobs, or generic
-  abstractions for possible future needs. Add them only when explicitly requested or necessary
-  for the requested behavior's correctness; explain that necessity before implementing them.
-- Preserve existing authorization, integrity, and recovery guarantees without expanding them
-  into new infrastructure. Skills and plans guide execution; they do not expand the user's scope.
+- **Start with the smallest change that fully satisfies the current request.** First identify
+  the direct implementation using the existing flow, functions, clients and tables. Use it unless
+  a concrete current requirement makes it insufficient.
+- **Less code and fewer moving parts are better.** Prefer a local change and concrete types over
+  new layers, services, traits, wrappers or reusable frameworks. Keep code readable; do not trade
+  clarity or correctness for a lower line count.
+- **Do not build for hypothetical future needs.** Do not add speculative caches, queues, workers,
+  retries, checkpoints, fallback paths, configuration knobs, dependencies or generic abstractions.
+  Add a mechanism only when explicitly requested or required for the current behavior to work.
+- **Justify added complexity before implementing it.** Name the current requirement or concrete
+  failure it addresses and why the direct implementation cannot handle it. If there is no such
+  reason, leave it out. “Best practice,” “future-proofing,” and “production readiness” alone are
+  not sufficient reasons. This is a reasoning requirement, not a new permission step.
+- **Stay within scope.** A feature or storage change does not authorize an accompanying redesign,
+  cleanup, optimization or platform. Skills and retained plans do not expand the user's request.
+- **Preserve existing authorization, integrity and recovery guarantees.** Add safeguards needed
+  for the changed behavior, but do not use hypothetical risk to justify unrelated infrastructure.
+- **Detailed plans must still propose simple implementations.** Plan detail is not permission
+  to add code, phases, options or infrastructure the requested behavior does not need.
+- **Stop when the requested behavior works and the required checks pass.** Before handoff, review
+  every new abstraction and mechanism; remove any without a current necessity. Include a brief
+  simplicity check in the handoff naming what was reused and why any new mechanism was necessary.
 
 ## Start every task this way
 
@@ -49,7 +65,7 @@ desktop API gateway; do not reintroduce the older “save command only” model.
    - Multi-axis review after implementation, before merge, or when review is requested:
      [`.agents/skills/code-review-and-quality/SKILL.md`](.agents/skills/code-review-and-quality/SKILL.md)
 4. Inspect the relevant manifest, lockfile, entrypoint, nearby implementation, and nearby tests.
-5. State the behavior and contracts that must remain stable before editing.
+5. State the simplest implementation path and the behavior/contracts that must remain stable.
 6. Make the smallest coherent change and verify it in the affected build roots.
 7. Before handoff, perform the mandatory architecture-impact check described below.
 
@@ -191,13 +207,14 @@ request -> router -> handler -> service -> repository/client
 - One application writer lease is retained by the pool's dedicated session through router and
   detached-worker clones. Writes fail closed on ownership loss. Reads use ordinary pooled
   connections with no writer-session ping, ownership/generation check or explicit row lock,
-  including at snapshot commit. Aggregate writes additionally
-  use a schema-scoped transaction advisory lock and retained revision/lease guards; read aggregates
-  use a repeatable-read snapshot. Keep helpers on the same transaction/connection.
-  Typed resource locks, mutation RETURNING and database-clock deadlines are available in the query
-  layer; read-only runners reject locking SELECT and mutations. Global write controls remain until
-  durable worker claims/recovery and remote-publication safeguards are implemented and verified. Do not infer
-  multi-instance support from independent reads or test-only unguarded transaction fixtures.
+  including at snapshot commit. Aggregate writes use resource row locks, conditional revisions,
+  lease guards and constraints at READ COMMITTED; there is no schema-wide runtime transaction lock.
+  Read aggregates use a repeatable-read snapshot. Keep helpers on the same transaction/connection.
+  Document queue admissions alone lock one `app_metadata` row to enforce shared queue limits;
+  other resource writes do not acquire that row. Typed resource locks, mutation RETURNING and
+  database-clock deadlines are available in the query layer; read-only runners reject locking
+  SELECT and mutations. The single application writer lease/generation fence remains; concurrent
+  transactions do not establish support for multiple application instances.
 - Template lexical search uses indexed Unicode 6.1 field frequencies and FTS5-compatible weighted
   BM25 in PostgreSQL. Preserve captured lexical parity fixtures, owner filters and stable ties;
   template semantic ranking is exact SQL cosine with the existing fusion/tie policy in Rust.
@@ -532,6 +549,7 @@ A change is ready only when:
 - `docs/ARCHITECTURE.md` was re-checked and either updated or an explicit no-impact reason is ready
   for the handoff.
 - Architecture and security boundaries still hold.
+- The mandatory simplicity review is complete; every added mechanism serves the current request.
 - Relevant focused tests and broad gates pass.
 - Meaningful UI behavior has been inspected when practical.
 - The final diff contains no unrelated edits, generated artifacts, secrets, or accidental lockfile

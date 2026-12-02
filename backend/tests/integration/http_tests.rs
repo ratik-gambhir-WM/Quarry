@@ -1107,6 +1107,11 @@ async fn stored_document_routes_list_files_and_return_pdf_and_raw_text() {
             Ok(())
          }).await
         .unwrap();
+    sqlx::query("UPDATE quarry_files SET metadata_json=$1 WHERE file_id='file-alpha'")
+        .bind(serde_json::json!({"classification":{"primaryCategoryId":"product_architecture","secondaryCategoryId":null,"textTruncated":true}}).to_string())
+        .execute(application.postgres.pool()).await.unwrap();
+    sqlx::query("UPDATE quarry_files SET metadata_json='{\"classification\":null}' WHERE file_id='file-raw'")
+        .execute(application.postgres.pool()).await.unwrap();
     let app = application.router;
 
     let list_response = app
@@ -1128,11 +1133,33 @@ async fn stored_document_routes_list_files_and_return_pdf_and_raw_text() {
     assert_eq!(
         listed,
         serde_json::json!([
-            {"fileId": "file-alpha", "addedAt": "2026-01-01T00:00:00Z", "sizeBytes": b"%PDF-1.4\nalpha".len(), "displayName": "Alpha.pdf", "uploadedByUserId": null, "uploadedByName": null, "attributionOrigin": "legacy_unknown"},
-            {"fileId": "file-raw", "addedAt": "2026-01-01T00:00:00Z", "sizeBytes": docx_bytes.len(), "displayName": "Raw.docx", "uploadedByUserId": null, "uploadedByName": null, "attributionOrigin": "legacy_unknown"},
-            {"fileId": "file-zulu", "addedAt": "2026-01-01T00:00:00Z", "sizeBytes": b"%PDF-1.4\nzulu".len(), "displayName": "Zulu.pdf", "uploadedByUserId": null, "uploadedByName": null, "attributionOrigin": "legacy_unknown"}
+            {"classification":{"primaryCategoryId":"product_architecture","secondaryCategoryId":null,"textTruncated":true}, "fileId": "file-alpha", "addedAt": "2026-01-01T00:00:00Z", "sizeBytes": b"%PDF-1.4\nalpha".len(), "displayName": "Alpha.pdf", "uploadedByUserId": null, "uploadedByName": null, "attributionOrigin": "legacy_unknown"},
+            {"classification":null,"fileId": "file-raw", "addedAt": "2026-01-01T00:00:00Z", "sizeBytes": docx_bytes.len(), "displayName": "Raw.docx", "uploadedByUserId": null, "uploadedByName": null, "attributionOrigin": "legacy_unknown"},
+            {"classification":null,"fileId": "file-zulu", "addedAt": "2026-01-01T00:00:00Z", "sizeBytes": b"%PDF-1.4\nzulu".len(), "displayName": "Zulu.pdf", "uploadedByUserId": null, "uploadedByName": null, "attributionOrigin": "legacy_unknown"}
         ])
     );
+
+    sqlx::query("UPDATE quarry_files SET metadata_json=$1 WHERE file_id='file-zulu'")
+        .bind(serde_json::json!({"classification":"synthetic invalid classification"}).to_string())
+        .execute(application.postgres.pool())
+        .await
+        .unwrap();
+    let malformed = app
+        .clone()
+        .oneshot(
+            Request::get("/api/v1/deals/DEAL-DOCUMENTS/documents")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(malformed.status(), StatusCode::INTERNAL_SERVER_ERROR);
+    let error = to_bytes(malformed.into_body(), 1024).await.unwrap();
+    assert!(!String::from_utf8_lossy(&error).contains("synthetic invalid classification"));
+    sqlx::query("UPDATE quarry_files SET metadata_json='{}' WHERE file_id='file-zulu'")
+        .execute(application.postgres.pool())
+        .await
+        .unwrap();
 
     let pdf_response = app
         .clone()

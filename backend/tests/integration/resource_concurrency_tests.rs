@@ -1,5 +1,4 @@
-//! Domain races on independent PostgreSQL pools with runtime serialization disabled
-//! only in the test schema. No application setting bypasses production controls.
+//! Domain races on independent PostgreSQL pools sharing an application writer lease.
 use crate::{
     adapters::postgres::client::PostgresClient,
     domains::{
@@ -81,6 +80,15 @@ async fn same_revision_deal_and_metadata_edits_have_exactly_one_winner() {
 #[tokio::test]
 async fn an_exclusive_guard_blocks_its_deal_while_another_deal_commits() {
     let (a, b) = fixture().await;
+    MembershipRepository::new(a.clone())
+        .add_member(
+            "DEAL-B".into(),
+            1,
+            "race-manager@example.invalid".into(),
+            DealRole::Manager,
+        )
+        .await
+        .unwrap();
     let mut held = a.pool().begin().await.unwrap();
     sqlx::query("SELECT state FROM deal_lifecycle_guards WHERE deal_id='DEAL-A' FOR UPDATE")
         .fetch_one(&mut *held)
@@ -111,7 +119,7 @@ async fn an_exclusive_guard_blocks_its_deal_while_another_deal_commits() {
     .unwrap();
     let result = tokio::time::timeout(
         Duration::from_secs(2),
-        DealRepository::new(b.clone()).update("DEAL-B".into(), 1, fields(), 1),
+        DealRepository::new(b.clone()).update("DEAL-B".into(), 2, fields(), 1),
     )
     .await
     .unwrap()

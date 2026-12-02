@@ -1,5 +1,4 @@
-//! Exercise SQL primitives on independent pools without the retained global write
-//! guard. This harness exists only in tests; it is not a production bypass.
+//! Exercise SQL locking primitives on independent pools through production transactions.
 use super::*;
 use crate::{
     adapters::postgres::query::{
@@ -25,16 +24,6 @@ async fn clients() -> (PostgresClient, PostgresClient) {
     }
     let b = PostgresClient::test_database_at(&path).await.unwrap();
     (a, b)
-}
-
-async fn unguarded<T, F, Fut>(client: &PostgresClient, operation: F) -> Result<T, PostgresError>
-where
-    F: FnOnce(PostgresTransaction) -> Fut,
-    Fut: Future<Output = Result<T, PostgresError>>,
-{
-    assert!(client.writer_lease.is_none());
-    let tx = client.pool().begin().await?;
-    client.execute_transaction(tx, false, operation).await
 }
 
 fn lock(key: &str, mode: RowLock) -> Result<SqlQuery, PostgresError> {
@@ -134,7 +123,7 @@ async fn skip_locked_claims_a_different_resource_before_the_first_lock_is_releas
     let (locked, ready) = tokio::sync::oneshot::channel();
     let (release, released) = tokio::sync::oneshot::channel();
     let task = tokio::spawn(async move {
-        unguarded(&a, |tx| async move {
+        a.transaction_async(|tx| async move {
             assert_eq!(
                 tx.lock_with(lock("a", RowLock::Update), |r| r.get::<_, String>("key"))
                     .await?,
@@ -151,7 +140,7 @@ async fn skip_locked_claims_a_different_resource_before_the_first_lock_is_releas
     ready.await.unwrap();
     let selected = tokio::time::timeout(
         Duration::from_secs(2),
-        unguarded(&b, |tx| async move {
+        b.transaction_async(|tx| async move {
             tx.lock_with(
                 Q::select("app_metadata")
                     .order_by("key", SortDirection::Ascending)
@@ -185,7 +174,7 @@ async fn shared_resource_locks_overlap_but_exclusive_mutation_waits_for_commit()
         .unwrap();
     tokio::time::timeout(
         Duration::from_secs(2),
-        unguarded(&b, |tx| async move {
+        b.transaction_async(|tx| async move {
             tx.lock_with(lock("a", RowLock::Share), |r| r.get::<_, String>("key"))
                 .await
         }),
@@ -195,11 +184,12 @@ async fn shared_resource_locks_overlap_but_exclusive_mutation_waits_for_commit()
     .unwrap();
     let contender = b.clone();
     let task = tokio::spawn(async move {
-        unguarded(&contender, |tx| async move {
-            tx.write_returning_with(replace("a"), |r| r.get::<_, String>("key"))
-                .await
-        })
-        .await
+        contender
+            .transaction_async(|tx| async move {
+                tx.write_returning_with(replace("a"), |r| r.get::<_, String>("key"))
+                    .await
+            })
+            .await
     });
     tokio::time::timeout(Duration::from_secs(5), async {
         loop {
@@ -230,13 +220,14 @@ async fn atomic_predicate_has_one_winner_on_independent_connections() {
     let (a, b) = clients().await;
     let start = Arc::new(tokio::sync::Barrier::new(2));
     let compete = |client: PostgresClient, barrier: Arc<tokio::sync::Barrier>| async move {
-        let result = unguarded(&client, |tx| async move {
-            barrier.wait().await;
-            tx.write_returning_with(replace("a"), |r| r.get::<_, String>("key"))
-                .await
-        })
-        .await
-        .unwrap();
+        let result = client
+            .transaction_async(|tx| async move {
+                barrier.wait().await;
+                tx.write_returning_with(replace("a"), |r| r.get::<_, String>("key"))
+                    .await
+            })
+            .await
+            .unwrap();
         client.close().await;
         result.len()
     };
@@ -250,7 +241,7 @@ async fn independent_resource_mutations_commit_while_another_transaction_is_paus
     let (written, ready) = tokio::sync::oneshot::channel();
     let (release, released) = tokio::sync::oneshot::channel();
     let task = tokio::spawn(async move {
-        unguarded(&a, |tx| async move {
+        a.transaction_async(|tx| async move {
             tx.write_returning_with(replace("a"), |r| r.get::<_, String>("key"))
                 .await?;
             written.send(()).unwrap();
@@ -264,7 +255,7 @@ async fn independent_resource_mutations_commit_while_another_transaction_is_paus
     ready.await.unwrap();
     let winner = tokio::time::timeout(
         Duration::from_secs(2),
-        unguarded(&b, |tx| async move {
+        b.transaction_async(|tx| async move {
             tx.write_returning_with(replace("b"), |r| r.get::<_, String>("key"))
                 .await
         }),
@@ -304,7 +295,7 @@ async fn database_deadlines_fence_expired_updates_and_return_the_accepted_rows()
     )
     .await
     .unwrap();
-    unguarded(&a, |tx| async move {
+    a.transaction_async(|tx| async move {
         let claimed = tx
             .write_returning_with(
                 Q::update("deadlines")
@@ -365,47 +356,48 @@ async fn database_deadlines_fence_expired_updates_and_return_the_accepted_rows()
 #[tokio::test]
 async fn failed_returning_mapper_rolls_back_and_wrong_query_kinds_never_run() {
     let (a, b) = clients().await;
-    let result = unguarded(&a, |tx| async move {
-        let inserted = tx
-            .write_returning_with(
-                Q::insert_into("users")
-                    .value("first_name", "Test")
-                    .value("last_name", "Fixture")
-                    .value("email", "returning@example.invalid")
-                    .value("username", "returning")
-                    .value("password_hash", "unused-test-hash")
-                    .build(),
-                |r| r.get::<_, i64>("id"),
-            )
-            .await?;
-        assert_eq!(inserted.len(), 1);
-        assert!(inserted[0] > 0);
-        assert!(matches!(
-            tx.lock_with(Q::select("app_metadata").build(), |_| Ok(()))
+    let result = a
+        .transaction_async(|tx| async move {
+            let inserted = tx
+                .write_returning_with(
+                    Q::insert_into("users")
+                        .value("first_name", "Test")
+                        .value("last_name", "Fixture")
+                        .value("email", "returning@example.invalid")
+                        .value("username", "returning")
+                        .value("password_hash", "unused-test-hash")
+                        .build(),
+                    |r| r.get::<_, i64>("id"),
+                )
+                .await?;
+            assert_eq!(inserted.len(), 1);
+            assert!(inserted[0] > 0);
+            assert!(matches!(
+                tx.lock_with(Q::select("app_metadata").build(), |_| Ok(()))
+                    .await,
+                Err(PostgresError::InvalidOperation { .. })
+            ));
+            assert!(matches!(
+                tx.write(lock("a", RowLock::Update)).await,
+                Err(PostgresError::InvalidOperation { .. })
+            ));
+            assert!(matches!(
+                tx.write_returning_with(
+                    Q::update("app_metadata")
+                        .set("value", "1")
+                        .and_where(C::equal("key", "a"))
+                        .build(),
+                    |_| Ok(())
+                )
                 .await,
-            Err(PostgresError::InvalidOperation { .. })
-        ));
-        assert!(matches!(
-            tx.write(lock("a", RowLock::Update)).await,
-            Err(PostgresError::InvalidOperation { .. })
-        ));
-        assert!(matches!(
-            tx.write_returning_with(
-                Q::update("app_metadata")
-                    .set("value", "1")
-                    .and_where(C::equal("key", "a"))
-                    .build(),
-                |_| Ok(())
-            )
-            .await,
-            Err(PostgresError::InvalidOperation { .. })
-        ));
-        tx.write_returning_with(replace("a"), |_| {
-            Err::<(), _>(PostgresError::decode("deliberate mapper error"))
+                Err(PostgresError::InvalidOperation { .. })
+            ));
+            tx.write_returning_with(replace("a"), |_| {
+                Err::<(), _>(PostgresError::decode("deliberate mapper error"))
+            })
+            .await
         })
-        .await
-    })
-    .await;
+        .await;
     assert!(matches!(result, Err(PostgresError::Decode(_))));
     let value = b
         .read_one_with_async(

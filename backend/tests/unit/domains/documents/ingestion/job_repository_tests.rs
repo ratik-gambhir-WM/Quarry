@@ -1,6 +1,6 @@
 use super::*;
 use crate::domains::documents::{
-    ingestion::persistence::persist_document_and_chunks, store::repository::DocumentStore,
+    ingestion::document_commit::tests::persist_test_document, store::repository::DocumentStore,
     test_support::*,
 };
 fn repository(db: PostgresClient) -> DocumentJobRepository {
@@ -14,6 +14,38 @@ fn input(content: &str) -> UploadedDocument {
         filename: "evidence.docx".into(),
         bytes: content.as_bytes().to_vec(),
     }
+}
+
+#[tokio::test]
+async fn concurrent_admissions_preserve_actor_capacity_and_same_input_replay() {
+    let db = database().await;
+    let jobs = repository(db.clone());
+    let results = futures_util::future::join_all((0..12).map(|n| {
+        let jobs = &jobs;
+        async move {
+            jobs.admit("DEAL-SQL".into(), 1, input(&format!("parallel-{n}")), true)
+                .await
+        }
+    }))
+    .await;
+    assert_eq!(results.iter().filter(|result| result.is_ok()).count(), 8);
+    assert!(results
+        .iter()
+        .filter_map(|result| result.as_ref().err())
+        .all(|error| matches!(error, RepositoryError::Capacity)));
+    // Existing accepted inputs replay even at capacity, without adding jobs.
+    let admitted = results.iter().position(Result::is_ok).unwrap();
+    let content = format!("parallel-{admitted}");
+    let (one, two) = tokio::join!(
+        jobs.admit("DEAL-SQL".into(), 1, input(&content), true),
+        jobs.admit("DEAL-SQL".into(), 1, input(&content), true),
+    );
+    assert_eq!(one.unwrap().0, two.unwrap().0);
+    let count: i64 = sqlx::query_scalar("SELECT count(*) FROM document_jobs")
+        .fetch_one(db.pool())
+        .await
+        .unwrap();
+    assert_eq!(count, 8);
 }
 #[tokio::test]
 async fn cancelled_sync_requests_expire_release_capacity_and_retry_with_fenced_attempts() {
@@ -92,7 +124,7 @@ async fn cancelled_sync_requests_expire_release_capacity_and_retry_with_fenced_a
     jobs.fail(&original).await.unwrap();
     assert_eq!(jobs.job(&retry).await.unwrap().status, "processing");
     let (doc, chunks, bytes) = sample(&recovered.attempt.file_id, "DEAL-SQL", "cancelled-0", 1);
-    persist_document_and_chunks(
+    persist_test_document(
         &DocumentStore::new(db),
         "DEAL-SQL",
         1,
@@ -218,7 +250,7 @@ async fn expired_attempt_cannot_publish_or_overwrite_a_recovered_committed_resul
         (second.attempt.clone(), true),
     ] {
         let (doc, chunks, bytes) = sample(&attempt.file_id, "DEAL-SQL", "new", 3);
-        let result = persist_document_and_chunks(
+        let result = persist_test_document(
             &DocumentStore::new(db.clone()),
             "DEAL-SQL",
             1,
@@ -270,7 +302,7 @@ async fn archive_or_delete_after_preparation_prevents_publication_and_resurrecti
                 .unwrap();
         }
         let (doc, chunks, bytes) = sample(&claim.attempt.file_id, "DEAL-SQL", "new", 3);
-        assert!(persist_document_and_chunks(
+        assert!(persist_test_document(
             &DocumentStore::new(db.clone()),
             "DEAL-SQL",
             1,
@@ -360,7 +392,7 @@ async fn a_batch_that_outlives_its_attempt_fails_the_final_database_clock_fence(
     sqlx::query("UPDATE document_jobs SET lease_until=floor(extract(epoch FROM clock_timestamp()))::bigint+2 WHERE job_id=$1").bind(&id).execute(db.pool()).await.unwrap();
     sqlx::raw_sql("CREATE FUNCTION slow_final_chunk() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.char_start=300 THEN PERFORM pg_sleep(2.1); END IF; RETURN NEW; END $$; CREATE TRIGGER slow_final_chunk BEFORE INSERT ON document_chunks FOR EACH ROW EXECUTE FUNCTION slow_final_chunk();").execute(db.pool()).await.unwrap();
     let (doc, chunks, bytes) = sample(&claim.attempt.file_id, "DEAL-SQL", "new", 3);
-    assert!(persist_document_and_chunks(
+    assert!(persist_test_document(
         &DocumentStore::new(db.clone()),
         "DEAL-SQL",
         1,
@@ -413,7 +445,7 @@ async fn independent_pools_recover_input_and_replay_committed_result_after_resta
     assert!(claim.image.is_some());
     assert_ne!(claim.attempt.token, first.attempt.token);
     let (doc, chunks, bytes) = sample(&claim.attempt.file_id, "DEAL-SQL", "restart", 1);
-    persist_document_and_chunks(
+    persist_test_document(
         &DocumentStore::new(reopened.clone()),
         "DEAL-SQL",
         1,

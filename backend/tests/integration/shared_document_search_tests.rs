@@ -54,7 +54,8 @@ async fn sql_document_search_filters_membership_before_limits_and_keeps_wire_met
 async fn lexical_channels_keep_technical_tokens_english_stems_and_safe_and_semantics() {
     use crate::{
         domains::documents::{
-            ingestion::persistence::persist_document_and_chunks, store::repository::DocumentStore,
+            ingestion::document_commit::tests::persist_test_document,
+            store::repository::DocumentStore,
         },
         shared::ids::sha256_hex,
     };
@@ -70,7 +71,7 @@ async fn lexical_channels_keep_technical_tokens_english_stems_and_safe_and_seman
         let (doc, mut chunks, bytes) = sample(file, "DEAL-SQL", text, 1);
         chunks[0].text = text.into();
         chunks[0].content_hash = sha256_hex(text.as_bytes());
-        persist_document_and_chunks(
+        persist_test_document(
             &DocumentStore::new(db.clone()),
             "DEAL-SQL",
             1,

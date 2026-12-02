@@ -209,10 +209,13 @@ pub(crate) fn assemble_api_routes(
             postgres.clone(),
             document_files.profile().clone(),
         );
-    let openai = config
-        .openai
-        .as_ref()
-        .map(|openai_config| Arc::new(OpenAiClient::from_config(openai_config, prompts.clone())));
+    let openai = config.openai.as_ref().map(|openai_config| {
+        Arc::new(OpenAiClient::from_config(
+            openai_config,
+            prompts.clone(),
+            http.clone(),
+        ))
+    });
     let notebooks = NotebookService::new(
         NotebookRepository::new(postgres.clone()),
         Arc::new(NotebookPipeline::new(
@@ -278,7 +281,7 @@ pub(crate) fn assemble_api_routes(
     let document_ingestion = Arc::new(
         DocumentIngestionService::new(
             document_files.clone(),
-            crate::domains::documents::ingestion::repository::DocumentJobRepository {
+            crate::domains::documents::ingestion::job_repository::DocumentJobRepository {
                 db: postgres.clone(),
                 profile: document_files.profile().clone(),
             },

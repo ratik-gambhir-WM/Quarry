@@ -240,7 +240,7 @@ async fn notebook_independent_pools_bound_user_and_global_admission_and_replay()
         .admit(1, books[0].clone(), None, original.clone())
         .await
         .unwrap();
-    // Race different connections with the production global guard disabled only in this schema.
+    // Race independent pools through production row locks and writer fencing.
     for _ in 0..16 {
         let (left, right) = tokio::join!(
             ra.admit(1, books[0].clone(), None, test_support::input("A")),

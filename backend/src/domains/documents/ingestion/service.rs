@@ -14,7 +14,8 @@ use crate::{
             image::{build_image_assembly, validate_image_by_bytes, ImageAssembly},
             ParsedQuarryFile, QuarryFile,
         },
-        ingestion::persistence::persist_document_and_chunks,
+        ingestion::document_commit::persist_document_and_chunks,
+        model::DocumentClassification,
         store::repository::DocumentStore,
     },
     shared::{
@@ -27,7 +28,7 @@ use crate::{
 
 const DOCUMENT_PARSE_API: &str = "document.parse";
 const MAX_CONCURRENT_OFFICE_PARSERS: usize = 2;
-const MAX_CONCURRENT_EMBEDDING_REQUESTS: usize = 2;
+const MAX_CONCURRENT_PROVIDER_REQUESTS: usize = 2;
 const MAX_EMBEDDING_INPUTS_PER_REQUEST: usize = 2_048;
 const MAX_EMBEDDING_TOKENS_PER_REQUEST: u64 = 300_000;
 
@@ -37,10 +38,11 @@ pub struct UploadedDocument {
     pub bytes: Vec<u8>,
 }
 
-struct ParsedDocument {
-    document: Document,
-    chunks: Vec<DocumentChunk>,
-    file_bytes: Vec<u8>,
+pub(super) struct ParsedDocument {
+    pub(super) document: Document,
+    pub(super) chunks: Vec<DocumentChunk>,
+    pub(super) file_bytes: Vec<u8>,
+    pub(super) classification: Option<DocumentClassification>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -82,19 +84,19 @@ pub struct ProcessDocumentsResponse {
 pub struct DocumentIngestionService {
     lifecycle: Option<crate::domains::deals::deletion::lifecycle::DealLifecycle>,
     files: DocumentStore,
-    jobs: super::repository::DocumentJobRepository,
+    jobs: super::job_repository::DocumentJobRepository,
     openai: Option<Arc<OpenAiClient>>,
     embedding_model: String,
     image_description_model: String,
     office_parse_semaphore: Arc<Semaphore>,
-    embedding_request_semaphore: Arc<Semaphore>,
+    provider_request_semaphore: Arc<Semaphore>,
     max_concurrent_documents: usize,
 }
 
 impl DocumentIngestionService {
     pub(crate) fn new(
         files: DocumentStore,
-        jobs: super::repository::DocumentJobRepository,
+        jobs: super::job_repository::DocumentJobRepository,
         openai: Option<Arc<OpenAiClient>>,
         embedding_model: String,
         image_description_model: String,
@@ -108,9 +110,7 @@ impl DocumentIngestionService {
             embedding_model,
             image_description_model,
             office_parse_semaphore: Arc::new(Semaphore::new(MAX_CONCURRENT_OFFICE_PARSERS)),
-            embedding_request_semaphore: Arc::new(Semaphore::new(
-                MAX_CONCURRENT_EMBEDDING_REQUESTS,
-            )),
+            provider_request_semaphore: Arc::new(Semaphore::new(MAX_CONCURRENT_PROVIDER_REQUESTS)),
             max_concurrent_documents,
         }
     }
@@ -144,7 +144,7 @@ impl DocumentIngestionService {
             .await
             .map_err(Into::into)
     }
-    pub(crate) fn queue(&self) -> super::repository::DocumentJobRepository {
+    pub(crate) fn queue(&self) -> super::job_repository::DocumentJobRepository {
         self.jobs.clone()
     }
     pub async fn process(
@@ -202,7 +202,7 @@ impl DocumentIngestionService {
     }
     pub(crate) async fn process_claim(
         &self,
-        claim: super::repository::Claimed,
+        claim: super::job_repository::Claimed,
     ) -> ServiceResult<()> {
         let _admission = self.admit_deal(&claim.attempt.deal).await;
         let attempt = claim.attempt.clone();
@@ -220,7 +220,7 @@ impl DocumentIngestionService {
             }
         }
     }
-    async fn prepare_and_commit(&self, claim: super::repository::Claimed) -> ServiceResult<()> {
+    async fn prepare_and_commit(&self, claim: super::job_repository::Claimed) -> ServiceResult<()> {
         let attempt = claim.attempt;
         self.files
             .authorize_upload(&attempt.deal, attempt.actor)
@@ -261,21 +261,29 @@ impl DocumentIngestionService {
                 )
                 .await?;
         }
-        self.embed_chunks(
-            &attempt.filename,
-            parsed.document.file_size_bytes,
-            &mut parsed.chunks,
-            openai,
+        parsed.chunks.sort_by_key(|chunk| chunk.sequence_number);
+        let (text, truncated) = super::classification::classification_text(&parsed.chunks);
+        let (classification, ()) = tokio::try_join!(
+            super::classification::classify(
+                openai,
+                &self.provider_request_semaphore,
+                &text,
+                truncated
+            ),
+            self.embed_chunks(
+                &attempt.filename,
+                parsed.document.file_size_bytes,
+                &mut parsed.chunks,
+                openai
+            ),
         )
-        .await
         .map_err(ServiceError::internal)?;
+        parsed.classification = Some(classification);
         persist_document_and_chunks(
             &self.files,
             &attempt.deal,
             attempt.actor,
-            parsed.document,
-            parsed.chunks,
-            parsed.file_bytes,
+            parsed,
             Some(attempt.clone()),
         )
         .await
@@ -307,7 +315,7 @@ impl DocumentIngestionService {
                     total_batches,
                 )
             })
-            .buffer_unordered(MAX_CONCURRENT_EMBEDDING_REQUESTS)
+            .buffer_unordered(MAX_CONCURRENT_PROVIDER_REQUESTS)
             .try_collect::<Vec<_>>()
             .await?;
 
@@ -342,7 +350,7 @@ impl DocumentIngestionService {
             .map(|chunk| chunk.text.as_str())
             .collect::<Vec<_>>();
         let _permit = self
-            .embedding_request_semaphore
+            .provider_request_semaphore
             .acquire()
             .await
             .map_err(|_| "embedding request concurrency control is shutting down".to_string())?;
@@ -450,6 +458,7 @@ async fn parse_document(
             document: assembly.document,
             chunks: assembly.chunks,
             file_bytes: file.bytes,
+            classification: None,
         });
     }
     let filename = file.filename.clone();
@@ -468,6 +477,7 @@ async fn parse_document(
             document,
             chunks,
             file_bytes,
+            classification: None,
         })
     }
     .await;

@@ -58,7 +58,7 @@ async fn current_members_can_observe_shared_jobs_and_revocation_stops_event_deli
         .unwrap();
     let ingestion = Arc::new(DocumentIngestionService::new(
         DocumentStore::new(db.clone()),
-        super::super::repository::DocumentJobRepository {
+        super::super::job_repository::DocumentJobRepository {
             db: db.clone(),
             profile: crate::domains::documents::store::search_repository::EmbeddingProfile::new(
                 "text-embedding-3-small".into(),

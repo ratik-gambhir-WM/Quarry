@@ -8,6 +8,7 @@ import type {
 } from "@tanstack/react-table";
 import { useTable } from "@tanstack/react-table";
 import { ChevronRight, Search, X } from "lucide-react";
+import { getDocumentCategoryLabel } from "@/data/documentCategories";
 import { FILE_TYPES } from "@/data/fileTypes";
 import { FileTypeIcon } from "@/components/ui/FileTypeIcon";
 import type { DataRoomFileEntry, DataRoomTreeNode } from "../../data/dataRoom";
@@ -48,7 +49,9 @@ const reviewTableClassNames = {
   ...quarryDataGridTableClassNames,
   base: cn(
     quarryDataGridTableClassNames.base,
-    "bg-[var(--theme-workspace-surface)] [&_tbody_td]:align-top [&_tbody_td]:py-2.5",
+    "bg-[var(--theme-workspace-surface)] [&_th]:text-center [&_th>div]:ms-0 [&_th>div]:justify-center",
+    "[&_th>div>button:not(:first-child)]:absolute [&_th>div>button:not(:first-child)]:right-2",
+    "[&_tbody_td]:text-center [&_tbody_td]:align-middle [&_tbody_td]:py-2",
   ),
   edgeCell: cn(
     quarryDataGridTableClassNames.edgeCell,
@@ -131,7 +134,7 @@ export function FileReviewTable({ files, onSelectFile }: FileReviewTableProps) {
           />
         ),
         cell: ({ row }) => (
-          <div className="flex min-w-0 items-start gap-3">
+          <div className="grid min-w-0 grid-cols-[2rem_minmax(0,1fr)_2rem] items-center gap-3">
             <button
               aria-controls={row.getIsExpanded() ? `${reviewId}-${encodeURIComponent(row.id)}` : undefined}
               aria-expanded={row.getIsExpanded()}
@@ -152,10 +155,9 @@ export function FileReviewTable({ files, onSelectFile }: FileReviewTableProps) {
             >
               <ChevronRight aria-hidden="true" className={cn("file-review-chevron size-4", row.getIsExpanded() && "rotate-90")} />
             </button>
-            <FileTypeIcon filename={row.original.fileName} kind={row.original.node.kind} />
             <div className="min-w-0">
               <button
-                className="block max-w-full whitespace-normal break-words text-left text-xs font-medium leading-5 text-foreground [@media(hover:hover)]:hover:text-primary active:text-primary focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="mx-auto block max-w-full whitespace-normal break-words text-center text-xs font-medium leading-5 text-foreground [@media(hover:hover)]:hover:text-primary active:text-primary focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 onClick={(event) => {
                   event.stopPropagation();
                   onSelectFile(row.original.node);
@@ -165,15 +167,6 @@ export function FileReviewTable({ files, onSelectFile }: FileReviewTableProps) {
               >
                 {row.original.fileName}
               </button>
-              <span
-                className="mt-1 block truncate text-[11px] leading-4 text-muted-foreground"
-                title={`${row.original.folderLabel}${row.original.source === "stored" ? ` · Uploaded by ${row.original.node.uploadedByName ?? "Unknown"}` : ""}`}
-              >
-                {row.original.folderLabel}
-                {row.original.source === "stored"
-                  ? ` · Uploaded by ${row.original.node.uploadedByName ?? "Unknown"}`
-                  : ""}
-              </span>
             </div>
           </div>
         ),
@@ -189,16 +182,21 @@ export function FileReviewTable({ files, onSelectFile }: FileReviewTableProps) {
       {
         accessorKey: "fileType",
         header: ({ column }) => <DataGridColumnHeader className={compactHeaderClassName} column={column} title="File type" />,
-        cell: ({ row }) => <span className="text-xs">{row.original.fileType}</span>,
+        cell: ({ row }) => (
+          <span className="inline-flex" title={row.original.fileType}>
+            <FileTypeIcon filename={row.original.fileName} kind={row.original.node.kind} />
+            <span className="sr-only">{row.original.fileType}</span>
+          </span>
+        ),
         size: 130,
         minSize: 100,
         meta: { headerTitle: "File type" },
       },
       {
         accessorKey: "sizeBytes",
-        header: ({ column }) => <DataGridColumnHeader className={cn(compactHeaderClassName, "ml-auto")} column={column} title="File size" />,
+        header: ({ column }) => <DataGridColumnHeader className={compactHeaderClassName} column={column} title="File size" />,
         cell: ({ row }) => (
-          <span className="block text-right text-xs tabular-nums">
+          <span className="block text-xs tabular-nums">
             {row.original.sizeBytes === undefined ? "N/A" : formatFileSize(row.original.sizeBytes)}
           </span>
         ),
@@ -210,10 +208,14 @@ export function FileReviewTable({ files, onSelectFile }: FileReviewTableProps) {
       {
         id: "category",
         header: () => <span className={compactHeaderClassName}>File category</span>,
-        cell: () => <span className="text-xs text-muted-foreground">N/A</span>,
+        cell: ({ row }) => (
+          <span className={cn("block whitespace-normal break-words text-xs", !row.original.node.classification?.primaryCategoryId && "text-muted-foreground")}>
+            {getDocumentCategoryLabel(row.original.node.classification?.primaryCategoryId)}
+          </span>
+        ),
         enableSorting: false,
-        size: 150,
-        minSize: 120,
+        size: 220,
+        minSize: 150,
         meta: { headerTitle: "File category" },
       },
       {
@@ -439,7 +441,7 @@ export function FileReviewTable({ files, onSelectFile }: FileReviewTableProps) {
 
 function FileReviewDetails({ id, row }: { id: string; row: FileReviewRow }) {
   return (
-    <section aria-label={`Review for ${row.fileName}`} className="file-review-details whitespace-normal bg-surface-container-low px-4 py-4 sm:px-5" id={id}>
+    <section aria-label={`Review for ${row.fileName}`} className="file-review-details whitespace-normal bg-surface-container-low px-4 py-4 text-left sm:px-5" id={id}>
       <p className="mb-4 text-[11px] text-muted-foreground">Illustrative review · Sample analysis, not generated from this file</p>
       <dl className="grid gap-x-8 gap-y-5">
         {([

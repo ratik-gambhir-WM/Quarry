@@ -1,4 +1,5 @@
 .DS_Store
+/discovery/
 
 # Local Zed editor and debugger configuration.
 /.zed/

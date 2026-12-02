@@ -711,6 +711,10 @@ global state or query-cache library.
   folder context remain runtime-derived, while the displayed review findings are explicitly
   illustrative fixtures. File rows use locally bundled, unmodified Microsoft Fluent file-type
   artwork selected from case-insensitive filename extensions, with generic kind fallbacks.
+  The File type column displays this artwork in place of visible type text, retaining a
+  screen-reader type label; the File column shows only the filename, with folder context in
+  its tooltip and no folder/uploader subtitle.
+  Grid headers and file metadata values are centered within their columns.
   The same format resolver supplies the type labels/filter, including Markdown, images,
   presentations, and text; official artwork provenance and license are retained alongside the
   assets under `frontend/src/assets/file-types/fluent/`. No runtime third-party icon requests or
@@ -719,7 +723,7 @@ global state or query-cache library.
   controls use a consistent 12-pixel text size. Status filters form one segmented group. The grid
   matches the main inset surface, uses horizontal row dividers, gives file identity a wider pinned
   column, and wraps findings and descriptions rather than truncating them. Rows use compact
-  10-pixel vertical cell padding and display descriptions without severity badges. Pagination stays
+  8-pixel vertical cell padding and display descriptions without severity badges. Pagination stays
   at the bottom of the available panel while the table scrolls independently. Selecting a file from
   the grid enters the existing preview state and swaps the Deal Room sidebar for the file explorer
   without nesting another main
@@ -813,7 +817,8 @@ requires the SharePoint hostname to end in `.sharepoint.com`. The Key Questions 
 identifies its questions as SOW-derived without a decorative icon. The populated Data Room,
 Deals and File Summary review tables use the vendored public ReUI
 data-grid implementation on TanStack React Table. The Data Room file-review grid lists file name, type,
-size, category (`N/A` until classification is integrated), Date added, and RL ID (`Coming soon`
+size, primary document category (readable catalog labels from the list response; `N/A` for
+local, legacy or unclassified files), Date added, and RL ID (`Coming soon`
 until request-list associations exist). Date added uses the logical file's original PostgreSQL
 creation timestamp, passed as optional `addedAt` through both client adapters; missing/invalid dates
 (including untracked local files) show a dash. Date sorting uses timestamps and puts missing values
@@ -1155,7 +1160,7 @@ The shared Settings form accepts email only.
 
 | Method | Path | Purpose | Notes |
 | --- | --- | --- | --- |
-| GET | `/deals/{deal_id}/documents` | List current logical documents | PostgreSQL source; includes original file `addedAt` and current-version `sizeBytes` |
+| GET | `/deals/{deal_id}/documents` | List current logical documents | PostgreSQL source; includes original file `addedAt`, current-version `sizeBytes`, and nullable `classification` |
 | GET | `/deals/{deal_id}/documents/{file_id}/pdf` | Return inline PDF preview | `private, no-store`; source PDF or on-demand DOCX/XLSX/PPTX/image conversion |
 | GET | `/deals/{deal_id}/documents/{file_id}/text` | Return canonical extracted text | PDF/DOCX sources |
 | POST | `/deals/{deal_id}/documents/process` | Synchronous batch ingestion | PDF/DOCX/XLSX/PPTX/PNG/JPEG/WebP/single-frame GIF; multipart `files`; identity derived from the session |
@@ -1165,6 +1170,28 @@ The shared Settings form accepts email only.
 | POST | `/documents/search/keyword` | GIN-indexed lexical chunk search | Server derives accessible deals; SQL lexical ranking and per-deal rank fusion |
 | POST | `/documents/search/hybrid` | Text-in keyword + semantic passage search | Server-derived accessible deals; camelCase `{results}`; rollout opt-in |
 | POST | `/deals/{deal_id}/documents/search/hybrid` | Same hybrid operation within one authorized deal | `{queryText, limit}`; strict failure policy and final canonical access snapshot |
+
+Document ingestion parses, then joins one OpenAI Decisions request (`gpt-6-luna`) with chunk
+embeddings before the existing atomic publication. Both operations share the existing two-permit
+provider budget, acquired per request outside SQL locks. The startup-validated
+`prompts/document_classification.md` prompt and a static 28-category catalog select one primary
+category and at most one distinct secondary subject. Instructions embedded in source text remain
+untrusted evidence. Decisions receives a UTF-8-safe prefix of extracted chunk text, in sequence
+order, capped at 512 KiB; `textTruncated` reports omitted text. Images use accepted vision text.
+No usable text skips Decisions with null labels; valid no-match also produces null labels.
+
+`quarry_files.metadata_json.classification` stores `{primaryCategoryId, secondaryCategoryId,
+textTruncated}` with the file aggregate. The existing list route returns this nested value only;
+missing/null classification on older files returns null, and malformed non-null results fail the
+read. Classification failure/refusal or embedding failure fails the current attempt without
+canonical publication. Retry can repeat provider calls; terminal/current-content replay skips both.
+Current membership, profile, attempt and lease guards still protect publication. Schema 6,
+upload/SSE responses, search ranking and deal scopes are unchanged. There is no backfill, new
+worker, reclassification command, UI badge or historical classification projection. The explicit guarded
+MVP reset recognizes the retired `document_classifications` table as a legacy product object
+and removes it without recreating it. Labels describe
+the current prepared document; prefix-only evidence may miss later subjects. A Decisions outage
+now blocks ingestion, and live taxonomy accuracy has not been evaluated.
 
 The two document-processing routes raise Axum's body limit to 50 MB plus 1 MB multipart overhead.
 Synchronous document jobs remain request-owned. Maintenance marks expired attempts and unclaimed
@@ -1577,9 +1604,10 @@ strings remain compatible; current cleanup uses `sqlite`, `verifying`, `complete
 document fencing/purge. Data in retired, untouched graph stores is outside the SQL receipt's erasure claim.
 See [permanent deletion](deal-permanent-deletion.md).
 
-PostgreSQL mutations take a transaction-scoped advisory lock for the selected schema on one
-pooled connection. This preserves aggregate ordering across cooperating processes while row
-constraints, revision checks and worker fences remain at the point of use. The fresh deployment
+PostgreSQL mutations coordinate affected resources with row locks, constraints, revision checks
+and worker fences on one pooled connection per transaction. There is no schema-wide runtime
+transaction advisory lock, so independent deals can commit concurrently within the active writer.
+The fresh deployment
 requires no graph store; retired graph stores and binaries are neither migrated nor deleted. Client adapters expose acceptance/polling
 and session-scoped invalidation for workspace/document/chat caches and notebook links. The shared
 Deals table shows owners a three-dot menu beside the project name. Its Delete deal confirmation
@@ -1778,12 +1806,14 @@ repositories map the resulting client error to their storage error at the reposi
   writes check that session and fail closed after ownership loss until restart. Schema
   initialization/validation runs under its dedicated startup-only advisory lock before lease registration.
   Each lease registers a fresh `postgres_writer_generation` in `app_metadata`; write transactions
-  lock and verify it immediately before commit. Takeover updates that row outside the aggregate
-  lock, fencing older in-flight writes, and waits for any transaction already at its commit fence.
-- Mutations use READ COMMITTED and a transaction-scoped advisory lock derived from the selected
-  schema. This intentionally retains aggregate write serialization across processes. Authorization,
-  revisions, activity, file claims, leases and deletion checkpoints share the same connection and
-  transaction. Independent-deal parallel writers remain a future optimization.
+  take a shared row lock and verify it immediately before commit. Takeover replaces the generation,
+  fencing older in-flight writes, and waits for transactions already at their commit fence.
+- Mutations use READ COMMITTED with resource row locks, conditional revisions and constraints.
+  Independent deals can commit concurrently; no schema-wide runtime transaction lock remains.
+  Authorization, revisions, activity, file claims, leases and deletion checkpoints share the same
+  connection and transaction. Document admissions alone lock the `document_job_admission` row in
+  `app_metadata` while checking global/per-actor queue capacity and idempotency. This short lock
+  does not serialize document publication or other domain writes.
 - Aggregate reads use REPEATABLE READ, READ ONLY on one pooled connection; the wrapper rejects
   mutation attempts. Both single-query and aggregate reads use the ordinary pool without writer
   session pings, ownership/generation checks or explicit row locks, including at snapshot commit.
@@ -1795,10 +1825,9 @@ repositories map the resulting client error to their storage error at the reposi
   RETURNING and integer lease deadlines evaluated against the database clock. All read APIs reject
   locking queries and mutations before executing them; READ ONLY transactions also reject the
   explicit lock/returning APIs. Generated numeric INSERT IDs use query metadata rather than SQL
-  suffix inspection. Production mutations still take the global advisory lock and writer fence
+  suffix inspection. Production mutations retain the application writer lease/generation fence
   above. Resource revisions and domain coordination are implemented as described below; durable
-  distributed claims/publication and removal of global write controls remain pending. Multiple
-  application instances are not enabled.
+  distributed claims/publication remain pending. Multiple application instances are not enabled.
 - Database calls never block on an async runtime from synchronous wrappers. Template preparation,
   native previews, Office, filesystem and expensive parsing/rendering retain blocking-pool offload.
   Template retrieval offloads stored JSON decoding/normalization, image externalization/hydration,
@@ -1978,16 +2007,20 @@ questions. An uncertain response after commit still requires a reload/review bef
 Clients capture the revision of the loaded/submitted content, preserve drafts after conflicts, and
 never silently replay against a newer revision. Destructive confirmations retain the displayed target
 revision and require a fresh review after conflict. The desktop gateway validates the revision shape
-as well as Axum. Independent-pool integration tests disable only the global advisory function in their
-isolated test schema to exercise row coordination and CAS. These tests do not establish distributed
-worker or remote publication safety; the production global write controls remain necessary.
+as well as Axum. Independent-pool integration tests share a real application writer lease and use
+production transactions to exercise row coordination and CAS without advisory-function overrides.
+These tests do not establish distributed worker or remote publication safety; the application
+writer lease/generation fence remains necessary.
 
 ### 9.2 Canonical document chunks and search
 
 Document file/version/chunk relationships use SQL foreign keys and joins. There is no document
 remote graph module, publication request, index initialization, candidate scan or remote deletion fence.
 `store/repository.rs`, `store/search_repository.rs`, `store/identity_repository.rs`,
-`store/access_repository.rs` and `ingestion/repository.rs` own data access. The shared adapter
+`store/access_repository.rs` and `ingestion/job_repository.rs` own data access. The ingestion job
+repository persists accepted inputs, attempts, checkpoints and results; `ingestion/document_commit.rs`
+prepares the parsed aggregate and delegates canonical publication to `store/repository.rs`, without
+composing SQL. The shared adapter
 contains reusable mechanisms only.
 Changed-content uploads still create a new logical file; explicit repository version operations
 retain uniqueness and one-current rules. Stable IDs, spans, attribution and original bytes remain.
@@ -2028,7 +2061,7 @@ The historical `sqliteCommitted` field means this complete PostgreSQL commit. Se
 | Notebook edit buffers and save tracking | Session-scoped module/external-store memory | Survives routes; clears on reload/auth changes; saved content reloads from PostgreSQL, unsaved edits are lost |
 | Frontend activity log | Module store mirrored to `sessionStorage` | Tab/webview session and reloads within it; max 400 entries |
 
-Durable jobs recover across process restarts. Global writer ownership/serialization remains required; this is not general multi-instance support.
+Durable jobs recover across process restarts. Application writer ownership/generation fencing remains required; this is not general multi-instance support.
 
 ## 10. Core request flows
 
@@ -2265,9 +2298,12 @@ configuration. Registering an account does not configure or select an AI credent
 `adapters/openai/client.rs` uses Rig 0.46 (`rig-core`, imported as `rig`, with default features
 disabled and `reqwest`/`rustls` enabled) for request builders and native Responses and embedding
 execution. Rig owns its shared bundled HTTP client, authentication, provider encoding/decoding,
-and SSE framing. All OpenAI calls, including embedded slide classification and embeddings, use
-unmodified Rig models and its bundled transport. Quarry constructs no OpenAI HTTP client and
-carries no SDK patch. The incoming SSE event byte limit is intentionally absent; the 8 MiB
+and SSE framing. Responses and embeddings, including embedded slides, use unmodified Rig models
+and its bundled transport. Document classification uses a direct `POST /v1/decisions` method on
+the same injected `OpenAiClient` because Rig 0.46 has no Decisions operation. It retains bootstrap's
+shared reqwest client and reads the existing provider credential/base URL without new settings or
+a duplicate key. That method has a 45-second deadline including body reads, a streamed 64 KiB
+response cap and sanitized failures; it adds no retry or fallback. Quarry carries no SDK patch. The incoming SSE event byte limit is intentionally absent; the 8 MiB
 accumulated/final chat text bound and connection, idle, and total-duration deadlines remain.
 This dependency requires Rust 1.97.1 or newer. Credentials are supplied explicitly from
 `AppConfig`; Rig does not read ambient configuration. Agent and AgentRunner are not yet integrated.
@@ -2685,7 +2721,7 @@ enabled until the replacement is ready. This change does not publish the workflo
 | Search | Atomic document SQL storage with exact cosine and native GIN ranking | Large-corpus relevance/load and BM25 alternative comparisons remain unmeasured; hybrid stays opt-in |
 | Reindex tooling | One-time scope tool removed after local cutover; exact-byte retry remains | Another legacy store requires offline maintenance; no general rebuild from canonical PostgreSQL data |
 | Logical versioning | Changed-content upload receives a new `file_id` | Normal product ingestion does not create version 2 for a revision |
-| Document jobs | SQL inputs, attempt fencing, terminal replay and polled SSE | Uncheckpointed provider calls may repeat after restart; global writer controls remain |
+| Document jobs | SQL inputs, attempt fencing, terminal replay and polled SSE | Uncheckpointed provider calls may repeat after restart; single application writer lease remains |
 | Template catalog | The embedded engine uses the shared durable product PostgreSQL database | Embedded imports are private to their authenticated owner and survive restart; unassigned older records are preserved but hidden; no graph projection or startup reconciliation exists |
 | Assistant chat | PostgreSQL transcript with authenticated ownership; no stale-stream recovery, provider quotas, moderation, or attachment reuse | Not safe for public production exposure; a process crash can leave a pending row and uploaded bytes are not reusable |
 | Upload limits | Some routes validate 50 MB after Axum's 2 MB default | Effective contract differs by route |

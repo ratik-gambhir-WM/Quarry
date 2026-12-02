@@ -305,11 +305,12 @@ async fn cancelled_accepting_request_still_notifies_after_the_receipt_commits() 
     let blocked_sqlite = postgres.clone();
     let blocker = tokio::spawn(async move {
         let mut tx = blocked_sqlite.pool().begin().await.unwrap();
-        sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended(current_schema(),$1))")
-            .bind(crate::adapters::postgres::client::WRITE_LOCK)
-            .execute(&mut *tx)
-            .await
-            .unwrap();
+        sqlx::query(
+            "SELECT state FROM deal_lifecycle_guards WHERE deal_id='DELETE-RESTART' FOR UPDATE",
+        )
+        .execute(&mut *tx)
+        .await
+        .unwrap();
         locked.send(()).unwrap();
         released.await.unwrap();
         tx.commit().await.unwrap();

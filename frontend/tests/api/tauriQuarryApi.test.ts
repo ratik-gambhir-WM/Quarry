@@ -388,7 +388,20 @@ describe("createTauriQuarryApi", () => {
     const get = vi
       .fn()
       .mockResolvedValueOnce([
-        { displayName: "Report.pdf", fileId: "file / 1", sizeBytes: 2048, addedAt: "2026-11-15T12:00:00Z" },
+        {
+          displayName: "Report.pdf", fileId: "file / 1", sizeBytes: 2048,
+          addedAt: "2026-11-15T12:00:00Z",
+          classification: {
+            primaryCategoryId: "product_architecture",
+            secondaryCategoryId: "product_infrastructure",
+            textTruncated: true,
+          },
+        },
+        { fileId: "old-file", displayName: "Old.pdf", classification: null },
+        {
+          fileId: "no-match", displayName: "Unmatched.pdf",
+          classification: { primaryCategoryId: null, secondaryCategoryId: null, textTruncated: false },
+        },
       ])
       .mockResolvedValueOnce({
         fileName: "Report.pdf",
@@ -409,6 +422,9 @@ describe("createTauriQuarryApi", () => {
     });
 
     const documents = await api.listDealDocuments("DEAL / 1");
+    expect(documents[0].classification).toEqual({ primaryCategoryId: "product_architecture", secondaryCategoryId: "product_infrastructure", textTruncated: true });
+    expect(documents[1].classification).toBeNull();
+    expect(documents[2].classification).toEqual({ primaryCategoryId: null, secondaryCategoryId: null, textTruncated: false });
     expect(documents[0].sizeBytes).toBe(2048);
     expect(documents[0].addedAt).toBe("2026-11-15T12:00:00Z");
     const pdf = await api.getDealDocumentPdf("DEAL / 1", documents[0].fileId);
