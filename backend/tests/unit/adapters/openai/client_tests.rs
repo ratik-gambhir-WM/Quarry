@@ -935,6 +935,7 @@ impl OpenAiClient {
                         .expect("test Responses endpoint has a suffix"),
                 )
                 .client(),
+            http: reqwest::Client::new(),
             embedding_dimensions: DEFAULT_EMBEDDING_DIMENSIONS,
             prompts,
         }
@@ -945,7 +946,7 @@ impl OpenAiClient {
         prompts: Arc<PromptCatalog>,
         dimensions: NonZeroUsize,
     ) -> Self {
-        let mut client = Self::new("unused-test-key", prompts);
+        let mut client = Self::new("unused-test-key", prompts, reqwest::Client::new());
         client.provider = RigOpenAiConfig::new("unused-test-key")
             .with_base_url(
                 embeddings_url
@@ -1032,4 +1033,151 @@ fn encoded_json(encoded: Result<Encoded, rig::error::EncodeError>) -> Result<Val
             .map_err(|_| "Rig did not encode a JSON request".to_string()),
         Body::Multipart(_) => Err("Rig encoded an unexpected multipart request".to_string()),
     }
+}
+
+#[tokio::test]
+async fn decisions_request_uses_only_choices_and_sanitizes_protocol_failures() {
+    use axum::{routing::post, Json, Router};
+    let server = ResponsesServer::start(Router::new().route("/decisions", post(
+        |headers: axum::http::HeaderMap, Json(body): Json<Value>| async move {
+            assert_eq!(headers["authorization"], "Bearer unused-test-key");
+            assert_eq!(body["model"], "gpt-6-luna");
+            assert_eq!(body["input"][0]["role"], "user");
+            assert_eq!(body["input"][0]["content"], "synthetic evidence");
+            assert_eq!(body["questions"][0]["type"], "choice");
+            assert_eq!(body.as_object().unwrap().len(), 3);
+            Json(json!({"answers":[{"type":"choice","name":"test","choice":"a","probabilities":[{"unused":true}]}],"usage":{}}))
+        }
+    ))).await;
+    let client = server.client();
+    let questions = [DecisionQuestion {
+        kind: "choice",
+        name: "test",
+        instructions: "Choose".into(),
+        choices: vec![
+            DecisionChoice {
+                value: "a",
+                description: "A".into(),
+            },
+            DecisionChoice {
+                value: "b",
+                description: "B".into(),
+            },
+        ],
+    }];
+    assert!(
+        matches!(&client.decide("synthetic evidence", &questions).await.unwrap()[0], DecisionAnswer::Choice { choice, .. } if choice=="a")
+    );
+    server.stop().await;
+
+    for body in [
+        "provider private body",
+        r#"{"answers":[{"type":"score","name":"test","score":1}]}"#,
+        r#"{"answers":[{"type":"choice","name":"test","choice":true}]}"#,
+    ] {
+        let server = ResponsesServer::start(
+            Router::new().route("/decisions", post(move || async move { body })),
+        )
+        .await;
+        assert_eq!(
+            server.client().decide("synthetic", &[]).await.unwrap_err(),
+            "OpenAI decisions request failed"
+        );
+        server.stop().await;
+    }
+    let server = ResponsesServer::start(Router::new().route(
+        "/decisions",
+        post(|| async {
+            (
+                axum::http::StatusCode::UNAUTHORIZED,
+                "private provider error",
+            )
+        }),
+    ))
+    .await;
+    assert_eq!(
+        server.client().decide("synthetic", &[]).await.unwrap_err(),
+        "OpenAI decisions request failed"
+    );
+    server.stop().await;
+}
+
+#[tokio::test]
+async fn decisions_rejects_declared_and_chunked_oversized_bodies() {
+    use axum::{body::Body, http::Response, routing::post, Router};
+    for declared in [true, false] {
+        let server = ResponsesServer::start(Router::new().route(
+            "/decisions",
+            post(move || async move {
+                let mut response = Response::builder();
+                if declared {
+                    response = response.header("content-length", "65537");
+                }
+                response
+                    .body(Body::from_stream(futures_util::stream::iter([
+                        Ok::<_, std::io::Error>(bytes::Bytes::from(vec![b' '; 32768])),
+                        Ok(bytes::Bytes::from(vec![b' '; 32769])),
+                    ])))
+                    .unwrap()
+            }),
+        ))
+        .await;
+        assert_eq!(
+            server.client().decide("synthetic", &[]).await.unwrap_err(),
+            "OpenAI decisions request failed"
+        );
+        server.stop().await;
+    }
+}
+
+#[tokio::test]
+async fn decisions_deadline_includes_waiting_for_headers_and_response_body() {
+    use axum::{body::Body, routing::post, Router};
+    let release = Arc::new(tokio::sync::Notify::new());
+    let headers_release = release.clone();
+    let body_release = release.clone();
+    let server = ResponsesServer::start(
+        Router::new()
+            .route(
+                "/headers/decisions",
+                post(move || {
+                    let release = headers_release.clone();
+                    async move {
+                        release.notified().await;
+                        "finished"
+                    }
+                }),
+            )
+            .route(
+                "/body/decisions",
+                post(move || {
+                    let release = body_release.clone();
+                    async move {
+                        Body::from_stream(futures_util::stream::once(async move {
+                            release.notified().await;
+                            Ok::<_, std::io::Error>(bytes::Bytes::new())
+                        }))
+                    }
+                }),
+            ),
+    )
+    .await;
+    let mut headers = server.client();
+    headers.provider = RigOpenAiConfig::new("unused-test-key")
+        .with_base_url(format!("http://{}/headers", server.address))
+        .client();
+    let mut body = server.client();
+    body.provider = RigOpenAiConfig::new("unused-test-key")
+        .with_base_url(format!("http://{}/body", server.address))
+        .client();
+    let started = Instant::now();
+    let (a, b) = tokio::join!(
+        headers.decide("synthetic", &[]),
+        body.decide("synthetic", &[])
+    );
+    release.notify_waiters();
+    server.stop().await;
+    assert!(a.is_err() && b.is_err());
+    assert!(started.elapsed() >= CHAT_IDLE_TIMEOUT);
+    assert!(started.elapsed() < CHAT_IDLE_TIMEOUT + Duration::from_secs(5));
 }

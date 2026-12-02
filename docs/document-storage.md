@@ -10,8 +10,10 @@ Documents, notebooks and templates use PostgreSQL exclusively; no remote graph s
 `search_repository.rs` owns prepared chunk batches, embedding profiles and scoped retrieval.
 `identity_repository.rs` persists immutable identity models from `identity.rs`.
 `access_repository.rs` owns bounded final-result SQL; the identity policy facade delegates to it.
-`documents/ingestion/repository.rs` owns accepted input, queue capacity, attempts, checkpoints
-and terminal results. Feature SQL is composed in these repositories with the shared typed
+`documents/ingestion/job_repository.rs` owns accepted input, queue capacity, attempts, checkpoints
+and terminal results. `documents/ingestion/document_commit.rs` prepares and validates the parsed
+document aggregate, then delegates atomic publication to `store/repository.rs`; it owns no SQL.
+Feature SQL is composed in these repositories with the shared typed
 `SqlBuilder`. The PostgreSQL adapter owns codecs, builders, pooling and transaction execution.
 
 The explicitly provisioned `vector` extension is version 0.8.6 in `quarry_extensions`.
@@ -29,9 +31,17 @@ replays the same job, including after a lost response. Ordinary changed bytes cr
 logical file; filename matching never creates a public replacement operation. Version and
 chunk identities remain deterministic after selection of the winning file ID.
 
-Parsing, vision, embedding and CPU-heavy batch preparation run before canonical SQL locks.
+Parsing, vision, classification, embedding and CPU-heavy batch preparation run before canonical SQL locks.
+After parsing/checkpointing, one Decisions request and chunk embeddings share the existing two-request
+capacity and run concurrently within the attempt. Both must succeed before publication; no usable text
+skips Decisions, while valid no-match succeeds with null labels. The 28-category classifier consumes
+up to 512 KiB of sequential UTF-8 extracted text and records truncation explicitly. Its primary and
+optional secondary IDs and truncation flag live in `quarry_files.metadata_json.classification`, returned
+as nullable `classification` by the current-document list. Missing/null older values remain unclassified;
+malformed non-null metadata fails the read. No schema change or backfill is performed. Re-activation
+publishes metadata matching the prepared current document, with no historical-label guarantee.
 Image interpretation is checkpointed durably before embedding, without vectors, so a failed
-embedding attempt retries accepted text. Provider calls can repeat after an uncertain result
+classification or embedding attempt retries accepted text. Provider calls can repeat after an uncertain result
 that was never durably checkpointed; an expired lease does not cancel an already issued call.
 
 One retained mutation transaction writes file/version/blob, manifest and chunk identities,

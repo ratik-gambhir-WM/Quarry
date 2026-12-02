@@ -83,7 +83,7 @@ pub(crate) fn search(db: PostgresClient) -> DocumentSearchRepository {
 }
 pub(crate) async fn save(db: &PostgresClient, file: &str, deal: &str, content: &str, count: u32) {
     let (doc, chunks, bytes) = sample(file, deal, content, count);
-    crate::domains::documents::ingestion::persistence::persist_document_and_chunks(
+    crate::domains::documents::ingestion::document_commit::tests::persist_test_document(
         &DocumentStore::new(db.clone()),
         deal,
         if deal == "DEAL-SQL" { 1 } else { 2 },

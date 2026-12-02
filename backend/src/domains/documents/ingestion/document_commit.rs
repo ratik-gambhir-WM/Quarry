@@ -1,7 +1,8 @@
-use super::repository::Attempt;
+//! Prepare parsed document aggregates and delegate atomic publication to the document store.
+use super::{job_repository::Attempt, service::ParsedDocument};
 use crate::{
     domains::documents::{
-        model::{Document, DocumentChunk},
+        model::{Document, DocumentChunk, DocumentClassification},
         store::{
             chunk::FileChunkResult,
             identity::{ChunkIdentity, IdentityManifest},
@@ -20,35 +21,44 @@ use chrono::{SecondsFormat, Utc};
 use serde_json::json;
 use std::{collections::HashSet, path::Path};
 
-pub(crate) async fn persist_document_and_chunks(
+pub(super) async fn persist_document_and_chunks(
     files: &DocumentStore,
     deal_id: &str,
     actor_id: i64,
-    document: Document,
-    chunks: Vec<DocumentChunk>,
-    file_bytes: Vec<u8>,
+    parsed: ParsedDocument,
     attempt: Option<Attempt>,
 ) -> Result<PersistedFileIdentity, RepositoryError> {
     let profile = files.profile().clone();
     let deal = deal_id.to_owned();
-    let (input, batch) = tokio::task::spawn_blocking(move || {
-        prepare_document(&deal, actor_id, document, chunks, file_bytes, profile)
-    })
-    .await
-    .map_err(|_| RepositoryError::BlockingWorker("document preparation interrupted".into()))?
-    .map_err(RepositoryError::invalid)?;
+    let (input, batch) =
+        tokio::task::spawn_blocking(move || prepare_document(&deal, actor_id, parsed, profile))
+            .await
+            .map_err(|_| {
+                RepositoryError::BlockingWorker("document preparation interrupted".into())
+            })?
+            .map_err(RepositoryError::invalid)?;
     files.persist_complete(input, batch, attempt).await
 }
 fn prepare_document(
     deal_id: &str,
     actor_id: i64,
-    document: Document,
-    mut chunks: Vec<DocumentChunk>,
-    file_bytes: Vec<u8>,
+    parsed: ParsedDocument,
     profile: EmbeddingProfile,
 ) -> Result<(FilePersistenceInput, PreparedChunks), String> {
+    let ParsedDocument {
+        document,
+        mut chunks,
+        file_bytes,
+        classification,
+    } = parsed;
     ensure_document_invariants(&document, &chunks)?;
-    let mut input = build_file_persistence_input(deal_id, actor_id, &document, file_bytes)?;
+    let mut input = build_file_persistence_input(
+        deal_id,
+        actor_id,
+        &document,
+        file_bytes,
+        classification.as_ref(),
+    )?;
     let mut rows = Vec::with_capacity(chunks.len());
     for chunk in &mut chunks {
         let chunk_index = i64::from(chunk.sequence_number);
@@ -121,7 +131,11 @@ pub(crate) fn build_file_persistence_input(
     actor_id: i64,
     document: &Document,
     file_bytes: Vec<u8>,
+    classification: Option<&DocumentClassification>,
 ) -> Result<FilePersistenceInput, String> {
+    if let Some(value) = classification {
+        super::classification::validate_classification(value)?;
+    }
     let deal_id = normalized_nonempty("deal_id", deal_id)?;
     let file_id = normalized_nonempty("file_id", &document.file_id)?;
     if normalized_deal_identity(&document.deal_id)? != deal_id {
@@ -178,6 +192,7 @@ pub(crate) fn build_file_persistence_input(
     }
 
     let metadata_json = serde_json::to_string(&json!({
+        "classification": classification,
         "documentId": document.document_id,
         "sourceType": source_type,
         "tokenCount": document.token_count,
@@ -331,5 +346,5 @@ fn normalized_deal_identity(value: &str) -> Result<String, String> {
 }
 
 #[cfg(test)]
-#[path = "../../../../tests/integration/domains/documents/ingestion/persistence_tests.rs"]
-mod tests;
+#[path = "../../../../tests/integration/domains/documents/ingestion/document_commit_tests.rs"]
+pub(crate) mod tests;

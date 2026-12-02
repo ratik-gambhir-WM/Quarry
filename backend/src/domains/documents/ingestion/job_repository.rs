@@ -1,4 +1,4 @@
-//! Durable immutable input, bounded admission and database-clock attempt fencing.
+//! Persist ingestion inputs, queue admission, attempt claims, image checkpoints and job results.
 use super::service::{ProcessedDocument, UploadedDocument};
 use crate::{
     adapters::postgres::{
@@ -548,5 +548,5 @@ fn prune_jobs(retention: u32) -> Result<SqlQuery, PostgresError> {
 }
 
 #[cfg(test)]
-#[path = "../../../../tests/unit/domains/documents/ingestion/repository_tests.rs"]
+#[path = "../../../../tests/unit/domains/documents/ingestion/job_repository_tests.rs"]
 mod tests;

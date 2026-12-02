@@ -1,5 +1,15 @@
 use serde::{Deserialize, Serialize};
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DocumentClassification {
+    #[serde(deserialize_with = "Option::deserialize")]
+    pub primary_category_id: Option<String>,
+    #[serde(deserialize_with = "Option::deserialize")]
+    pub secondary_category_id: Option<String>,
+    pub text_truncated: bool,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Document {
     pub file_id: String,

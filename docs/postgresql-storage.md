@@ -113,8 +113,9 @@ requires the dedicated `Quarry` or an isolated `_test` database, and refuses unr
 functions or an active writer. It retains the schema initialization, writer-ownership and mutation
 locks, drops/recreates recognized product objects and records schema 6 in one transaction.
 DDL failure rolls the entire reset back. It removes users, deals, notebooks, templates and other
-product rows in that selected SQL schema. The retired schema-5 `apps` and `app_templates` tables
-are recognized for this explicit reset and are not recreated.
+product rows in that selected SQL schema. The retired schema-5 `apps` and `app_templates` tables and the former
+`document_classifications` table are recognized for this explicit reset and are not recreated.
+Current document classification is stored in file metadata.
 The extension schema, old SQLite files and retired legacy stores are untouched by the utility.
 The application never invokes this reset automatically. Under the temporary MVP policy effective
 2026-11-15 in [the agent guide](../AGENTS.md#persistence-and-indexing), a requested PostgreSQL schema

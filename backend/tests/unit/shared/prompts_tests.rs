@@ -6,6 +6,9 @@ use super::*;
 fn loads_the_checked_in_catalog_and_keeps_required_prompt_bodies() {
     let catalog = PromptCatalog::load(Path::new("prompts")).unwrap();
 
+    assert!(catalog
+        .prompt(PromptId::DocumentClassification)
+        .contains("untrusted extracted document evidence"));
     assert_eq!(
         catalog.prompt(PromptId::DefaultResponse),
         "Provide a helpful response."
@@ -94,4 +97,33 @@ fn validation_errors_never_include_prompt_bodies() {
     .unwrap_err();
 
     assert!(!error.to_string().contains(secret_body));
+}
+
+#[test]
+fn classification_prompt_asset_is_required_and_validated_by_the_catalog() {
+    let directory = tempfile::tempdir().unwrap();
+    for asset in CATALOG_ASSETS {
+        let target = directory.path().join(asset);
+        std::fs::create_dir_all(target.parent().unwrap()).unwrap();
+        std::fs::copy(Path::new("prompts").join(asset), target).unwrap();
+    }
+    let classification = directory.path().join("document_classification.md");
+    std::fs::remove_file(&classification).unwrap();
+    assert!(matches!(
+        PromptCatalog::load(directory.path()),
+        Err(PromptCatalogError::ReadAsset {
+            asset: "document_classification.md",
+            ..
+        })
+    ));
+    std::fs::write(classification, "invalid synthetic prompt asset").unwrap();
+    let error = PromptCatalog::load(directory.path()).unwrap_err();
+    assert!(matches!(
+        error,
+        PromptCatalogError::Invalid {
+            asset: "document_classification.md",
+            ..
+        }
+    ));
+    assert!(!error.to_string().contains("invalid synthetic prompt asset"));
 }

@@ -1,5 +1,7 @@
 use serde::Serialize;
 
+use crate::domains::documents::model::DocumentClassification;
+
 use crate::{
     adapters::postgres::{
         client::{PostgresClient, PostgresError, PostgresTransaction, SqlRow},
@@ -14,6 +16,7 @@ use crate::{
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DealDocumentSummary {
+    pub classification: Option<DocumentClassification>,
     pub added_at: String,
     pub file_id: String,
     pub display_name: String,
@@ -58,7 +61,7 @@ impl DocumentStore {
     /// Reconcile exact-content work under current file, membership and attempt locks.
     pub(crate) async fn complete_current_attempt(
         &self,
-        attempt: crate::domains::documents::ingestion::repository::Attempt,
+        attempt: crate::domains::documents::ingestion::job_repository::Attempt,
     ) -> Result<bool, RepositoryError> {
         let profile = self.profile.id.clone();
         self.postgres
@@ -225,7 +228,7 @@ impl DocumentStore {
         &self,
         input: FilePersistenceInput,
         chunks: super::search_repository::PreparedChunks,
-        attempt: Option<crate::domains::documents::ingestion::repository::Attempt>,
+        attempt: Option<crate::domains::documents::ingestion::job_repository::Attempt>,
     ) -> Result<PersistedFileIdentity, RepositoryError> {
         persist_file_blob(&self.postgres, input, chunks, attempt).await
     }
@@ -240,6 +243,7 @@ async fn list_current_deal_documents(
             "quarry_files.file_id",
             "quarry_files.display_name",
             "quarry_files.created_at",
+            "quarry_files.metadata_json",
             "quarry_file_versions.byte_size",
             "quarry_file_versions.uploaded_by_user_id",
             "users.first_name",
@@ -269,6 +273,7 @@ async fn list_current_deal_documents(
     rows.into_iter()
         .map(|row| {
             Ok(DealDocumentSummary {
+                classification: decode_classification(&required_text(&row, "metadata_json")?)?,
                 added_at: required_text(&row, "created_at")?,
                 file_id: required_text(&row, "file_id")?,
                 display_name: required_text(&row, "display_name")?,
@@ -294,6 +299,20 @@ async fn list_current_deal_documents(
         })
         .collect::<Result<Vec<_>, PostgresError>>()
         .map_err(|error| format!("failed to decode deal document list: {error}"))
+}
+
+fn decode_classification(metadata: &str) -> Result<Option<DocumentClassification>, PostgresError> {
+    #[derive(serde::Deserialize)]
+    struct Metadata {
+        classification: Option<DocumentClassification>,
+    }
+    let invalid = || PostgresError::transaction_aborted("invalid stored document classification");
+    let metadata: Metadata = serde_json::from_str(metadata).map_err(|_| invalid())?;
+    if let Some(value) = &metadata.classification {
+        crate::domains::documents::ingestion::classification::validate_classification(value)
+            .map_err(|_| invalid())?;
+    }
+    Ok(metadata.classification)
 }
 
 async fn get_current_deal_document_blob(
@@ -394,7 +413,7 @@ async fn persist_file_blob(
     postgres: &PostgresClient,
     mut file_persistence: FilePersistenceInput,
     chunks: super::search_repository::PreparedChunks,
-    attempt: Option<crate::domains::documents::ingestion::repository::Attempt>,
+    attempt: Option<crate::domains::documents::ingestion::job_repository::Attempt>,
 ) -> Result<PersistedFileIdentity, RepositoryError> {
     if let Some(attempt) = &attempt {
         if attempt.deal != file_persistence.deal_id

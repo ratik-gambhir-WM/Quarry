@@ -364,7 +364,7 @@ fn product_services_do_not_reach_handler_owned_validation() {
 }
 
 #[test]
-fn openai_provider_calls_use_rig_without_a_product_http_client() {
+fn openai_provider_calls_use_rig_except_the_decisions_adapter() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     for file in [
         "src/adapters/openai/client.rs",
@@ -380,15 +380,25 @@ fn openai_provider_calls_use_rig_without_a_product_http_client() {
                 "{file} must use the provider adapter rather than Rig wire types"
             );
         }
-        for forbidden in [
-            "reqwest::Client",
-            ".bearer_auth(",
-            "post_json(",
-            "api.openai.com",
-        ] {
+        let rig_source = if file == "src/adapters/openai/client.rs" {
+            // Rig 0.46 has no Decisions API. Only this endpoint uses the injected HTTP client.
+            let (before, rest) = source.split_once("pub(crate) async fn decide(").unwrap();
+            let (decisions, after) = rest.split_once("pub fn prompts(").unwrap();
+            assert_eq!(decisions.matches(".post(").count(), 1);
+            assert!(decisions.contains("{}/decisions"));
             assert!(
-                !source.contains(forbidden),
-                "{file} bypasses Rig with {forbidden}"
+                !source.contains("reqwest::Client::"),
+                "provider HTTP client must be injected"
+            );
+            format!("{before}{after}")
+        } else {
+            assert!(!source.contains("reqwest::Client"), "{file} bypasses Rig");
+            source
+        };
+        for forbidden in [".bearer_auth(", ".post(", "post_json(", "api.openai.com"] {
+            assert!(
+                !rig_source.contains(forbidden),
+                "{file} bypasses Rig outside the Decisions operation with {forbidden}"
             );
         }
     }

@@ -1,6 +1,9 @@
+import type { DocumentClassification } from "../contracts/quarryApi";
+
 export type DataRoomTreeNode = {
   addedAt?: string;
   children?: DataRoomTreeNode[];
+  classification?: DocumentClassification | null;
   defaultExpanded?: boolean;
   error?: string;
   id: string;
@@ -62,6 +65,7 @@ export function isUnconfiguredDataRoomError(error: unknown): boolean {
 export function buildStoredDocumentNodes(
   documents: ReadonlyArray<{
     addedAt?: string;
+    classification?: DocumentClassification | null;
     displayName: string;
     fileId: string;
     sizeBytes?: number;
@@ -76,6 +80,7 @@ export function buildStoredDocumentNodes(
     {
       children: documents.map((document) => ({
         addedAt: document.addedAt,
+        classification: document.classification,
         id: `stored-document:${document.fileId}`,
         kind: getStoredDocumentKind(document.displayName),
         name: document.displayName,

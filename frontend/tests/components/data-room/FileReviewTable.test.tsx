@@ -3,7 +3,7 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { DataRoomFileEntry } from "@/data/dataRoom";
+import { buildStoredDocumentNodes, flattenDataRoomFiles, type DataRoomFileEntry } from "@/data/dataRoom";
 import { FileReviewTable } from "@/components/data-room/FileReviewTable";
 import { formatShortUtcDate } from "@/lib/formatters";
 
@@ -21,6 +21,29 @@ const file: DataRoomFileEntry = {
 afterEach(cleanup);
 
 describe("FileReviewTable", () => {
+  it("renders server classification labels after stored documents refresh", () => {
+    const onSelectFile = vi.fn();
+    const documents = [{ displayName: "architecture.pdf", fileId: "architecture", classification: null }];
+    const { rerender } = render(<FileReviewTable files={flattenDataRoomFiles(buildStoredDocumentNodes(documents))} onSelectFile={onSelectFile} />);
+    expect(screen.getAllByRole("cell")[3].textContent).toBe("N/A");
+
+    const classified = [{ ...documents[0], classification: {
+      primaryCategoryId: "product_architecture",
+      secondaryCategoryId: "cybersecurity",
+      textTruncated: false,
+    } }];
+    rerender(<FileReviewTable files={flattenDataRoomFiles(buildStoredDocumentNodes(classified))} onSelectFile={onSelectFile} />);
+    expect(screen.getAllByRole("cell")[3].textContent).toBe("Product Architecture");
+    expect(screen.queryByText("product_architecture")).toBeNull();
+  });
+
+  it.each([null, { primaryCategoryId: null, secondaryCategoryId: null, textTruncated: false }])("leaves unclassified stored documents unavailable (%j)", (classification) => {
+    render(<FileReviewTable files={flattenDataRoomFiles(buildStoredDocumentNodes([
+      { displayName: "notes.pdf", fileId: "notes", classification },
+    ]))} onSelectFile={vi.fn()} />);
+    expect(screen.getAllByRole("cell")[3].textContent).toBe("N/A");
+  });
+
   it("shows metadata columns and reveals labelled analysis only when expanded", async () => {
     const user = userEvent.setup();
     render(<FileReviewTable files={[{ ...file, node: { ...file.node, sizeBytes: 2048, addedAt: "2026-11-15T12:00:00Z" } }]} onSelectFile={vi.fn()} />);

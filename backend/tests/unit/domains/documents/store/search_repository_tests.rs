@@ -3,7 +3,7 @@ use super::*;
 #[ignore = "explicit 10000-chunk disposable PostgreSQL measurement"]
 async fn measure_native_document_search_at_ten_thousand_chunks() {
     use crate::domains::documents::{
-        ingestion::persistence::persist_document_and_chunks, store::repository::DocumentStore,
+        ingestion::document_commit::tests::persist_test_document, store::repository::DocumentStore,
         test_support::*,
     };
     let db = database().await;
@@ -11,7 +11,7 @@ async fn measure_native_document_search_at_ten_thousand_chunks() {
     chunks[0].text.push_str(" needleonly");
     chunks[0].content_hash = sha256_hex(chunks[0].text.as_bytes());
     let started = std::time::Instant::now();
-    persist_document_and_chunks(
+    persist_test_document(
         &DocumentStore::new(db.clone()),
         "DEAL-SQL",
         1,

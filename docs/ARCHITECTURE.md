@@ -711,6 +711,10 @@ global state or query-cache library.
   folder context remain runtime-derived, while the displayed review findings are explicitly
   illustrative fixtures. File rows use locally bundled, unmodified Microsoft Fluent file-type
   artwork selected from case-insensitive filename extensions, with generic kind fallbacks.
+  The File type column displays this artwork in place of visible type text, retaining a
+  screen-reader type label; the File column shows only the filename, with folder context in
+  its tooltip and no folder/uploader subtitle.
+  Grid headers and file metadata values are centered within their columns.
   The same format resolver supplies the type labels/filter, including Markdown, images,
   presentations, and text; official artwork provenance and license are retained alongside the
   assets under `frontend/src/assets/file-types/fluent/`. No runtime third-party icon requests or
@@ -719,7 +723,7 @@ global state or query-cache library.
   controls use a consistent 12-pixel text size. Status filters form one segmented group. The grid
   matches the main inset surface, uses horizontal row dividers, gives file identity a wider pinned
   column, and wraps findings and descriptions rather than truncating them. Rows use compact
-  10-pixel vertical cell padding and display descriptions without severity badges. Pagination stays
+  8-pixel vertical cell padding and display descriptions without severity badges. Pagination stays
   at the bottom of the available panel while the table scrolls independently. Selecting a file from
   the grid enters the existing preview state and swaps the Deal Room sidebar for the file explorer
   without nesting another main
@@ -813,7 +817,8 @@ requires the SharePoint hostname to end in `.sharepoint.com`. The Key Questions 
 identifies its questions as SOW-derived without a decorative icon. The populated Data Room,
 Deals and File Summary review tables use the vendored public ReUI
 data-grid implementation on TanStack React Table. The Data Room file-review grid lists file name, type,
-size, category (`N/A` until classification is integrated), Date added, and RL ID (`Coming soon`
+size, primary document category (readable catalog labels from the list response; `N/A` for
+local, legacy or unclassified files), Date added, and RL ID (`Coming soon`
 until request-list associations exist). Date added uses the logical file's original PostgreSQL
 creation timestamp, passed as optional `addedAt` through both client adapters; missing/invalid dates
 (including untracked local files) show a dash. Date sorting uses timestamps and puts missing values
@@ -1155,7 +1160,7 @@ The shared Settings form accepts email only.
 
 | Method | Path | Purpose | Notes |
 | --- | --- | --- | --- |
-| GET | `/deals/{deal_id}/documents` | List current logical documents | PostgreSQL source; includes original file `addedAt` and current-version `sizeBytes` |
+| GET | `/deals/{deal_id}/documents` | List current logical documents | PostgreSQL source; includes original file `addedAt`, current-version `sizeBytes`, and nullable `classification` |
 | GET | `/deals/{deal_id}/documents/{file_id}/pdf` | Return inline PDF preview | `private, no-store`; source PDF or on-demand DOCX/XLSX/PPTX/image conversion |
 | GET | `/deals/{deal_id}/documents/{file_id}/text` | Return canonical extracted text | PDF/DOCX sources |
 | POST | `/deals/{deal_id}/documents/process` | Synchronous batch ingestion | PDF/DOCX/XLSX/PPTX/PNG/JPEG/WebP/single-frame GIF; multipart `files`; identity derived from the session |
@@ -1165,6 +1170,28 @@ The shared Settings form accepts email only.
 | POST | `/documents/search/keyword` | GIN-indexed lexical chunk search | Server derives accessible deals; SQL lexical ranking and per-deal rank fusion |
 | POST | `/documents/search/hybrid` | Text-in keyword + semantic passage search | Server-derived accessible deals; camelCase `{results}`; rollout opt-in |
 | POST | `/deals/{deal_id}/documents/search/hybrid` | Same hybrid operation within one authorized deal | `{queryText, limit}`; strict failure policy and final canonical access snapshot |
+
+Document ingestion parses, then joins one OpenAI Decisions request (`gpt-6-luna`) with chunk
+embeddings before the existing atomic publication. Both operations share the existing two-permit
+provider budget, acquired per request outside SQL locks. The startup-validated
+`prompts/document_classification.md` prompt and a static 28-category catalog select one primary
+category and at most one distinct secondary subject. Instructions embedded in source text remain
+untrusted evidence. Decisions receives a UTF-8-safe prefix of extracted chunk text, in sequence
+order, capped at 512 KiB; `textTruncated` reports omitted text. Images use accepted vision text.
+No usable text skips Decisions with null labels; valid no-match also produces null labels.
+
+`quarry_files.metadata_json.classification` stores `{primaryCategoryId, secondaryCategoryId,
+textTruncated}` with the file aggregate. The existing list route returns this nested value only;
+missing/null classification on older files returns null, and malformed non-null results fail the
+read. Classification failure/refusal or embedding failure fails the current attempt without
+canonical publication. Retry can repeat provider calls; terminal/current-content replay skips both.
+Current membership, profile, attempt and lease guards still protect publication. Schema 6,
+upload/SSE responses, search ranking and deal scopes are unchanged. There is no backfill, new
+worker, reclassification command, UI badge or historical classification projection. The explicit guarded
+MVP reset recognizes the retired `document_classifications` table as a legacy product object
+and removes it without recreating it. Labels describe
+the current prepared document; prefix-only evidence may miss later subjects. A Decisions outage
+now blocks ingestion, and live taxonomy accuracy has not been evaluated.
 
 The two document-processing routes raise Axum's body limit to 50 MB plus 1 MB multipart overhead.
 Synchronous document jobs remain request-owned. Maintenance marks expired attempts and unclaimed
@@ -1987,7 +2014,10 @@ worker or remote publication safety; the production global write controls remain
 Document file/version/chunk relationships use SQL foreign keys and joins. There is no document
 remote graph module, publication request, index initialization, candidate scan or remote deletion fence.
 `store/repository.rs`, `store/search_repository.rs`, `store/identity_repository.rs`,
-`store/access_repository.rs` and `ingestion/repository.rs` own data access. The shared adapter
+`store/access_repository.rs` and `ingestion/job_repository.rs` own data access. The ingestion job
+repository persists accepted inputs, attempts, checkpoints and results; `ingestion/document_commit.rs`
+prepares the parsed aggregate and delegates canonical publication to `store/repository.rs`, without
+composing SQL. The shared adapter
 contains reusable mechanisms only.
 Changed-content uploads still create a new logical file; explicit repository version operations
 retain uniqueness and one-current rules. Stable IDs, spans, attribution and original bytes remain.
@@ -2265,9 +2295,12 @@ configuration. Registering an account does not configure or select an AI credent
 `adapters/openai/client.rs` uses Rig 0.46 (`rig-core`, imported as `rig`, with default features
 disabled and `reqwest`/`rustls` enabled) for request builders and native Responses and embedding
 execution. Rig owns its shared bundled HTTP client, authentication, provider encoding/decoding,
-and SSE framing. All OpenAI calls, including embedded slide classification and embeddings, use
-unmodified Rig models and its bundled transport. Quarry constructs no OpenAI HTTP client and
-carries no SDK patch. The incoming SSE event byte limit is intentionally absent; the 8 MiB
+and SSE framing. Responses and embeddings, including embedded slides, use unmodified Rig models
+and its bundled transport. Document classification uses a direct `POST /v1/decisions` method on
+the same injected `OpenAiClient` because Rig 0.46 has no Decisions operation. It retains bootstrap's
+shared reqwest client and reads the existing provider credential/base URL without new settings or
+a duplicate key. That method has a 45-second deadline including body reads, a streamed 64 KiB
+response cap and sanitized failures; it adds no retry or fallback. Quarry carries no SDK patch. The incoming SSE event byte limit is intentionally absent; the 8 MiB
 accumulated/final chat text bound and connection, idle, and total-duration deadlines remain.
 This dependency requires Rust 1.97.1 or newer. Credentials are supplied explicitly from
 `AppConfig`; Rig does not read ambient configuration. Agent and AgentRunner are not yet integrated.

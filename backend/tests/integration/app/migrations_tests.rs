@@ -213,9 +213,9 @@ async fn explicit_mvp_reset_recreates_owned_schema_and_refuses_a_live_writer() {
         .execute(client.pool())
         .await
         .unwrap();
-    // Simulate the retired registry in a previous schema. Startup must refuse it intact;
+    // Simulate retired registry/classification storage. Startup must refuse it intact;
     // the explicit reset may remove exactly these recognized legacy product objects.
-    sqlx::raw_sql("CREATE TABLE apps(app_id TEXT PRIMARY KEY); CREATE TABLE app_templates(app_id TEXT REFERENCES apps(app_id), template_id TEXT REFERENCES templates(template_id)); UPDATE quarry_schema_version SET version=5;")
+    sqlx::raw_sql("CREATE TABLE apps(app_id TEXT PRIMARY KEY); CREATE TABLE app_templates(app_id TEXT REFERENCES apps(app_id), template_id TEXT REFERENCES templates(template_id)); CREATE TABLE document_classifications(deal_id TEXT, input_hash TEXT, requested_by_user_id BIGINT REFERENCES users(id), PRIMARY KEY(deal_id,input_hash), FOREIGN KEY(deal_id,input_hash) REFERENCES document_input_identities(deal_id,input_hash)); UPDATE quarry_schema_version SET version=5;")
         .execute(client.pool()).await.unwrap();
     assert!(matches!(
         migrate(&client, Default::default()).await,
@@ -246,6 +246,13 @@ async fn explicit_mvp_reset_recreates_owned_schema_and_refuses_a_live_writer() {
         .await
         .unwrap();
     assert_eq!(old, 0);
+    let retired: Option<String> = sqlx::query_scalar(
+        "SELECT to_regclass(current_schema() || '.document_classifications')::text",
+    )
+    .fetch_one(client.pool())
+    .await
+    .unwrap();
+    assert!(retired.is_none());
     sqlx::query("CREATE TABLE unrelated(id BIGINT)")
         .execute(client.pool())
         .await

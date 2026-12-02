@@ -208,6 +208,7 @@ pub async fn reset_product_schema(
         .chain([
             "quarry_schema_version",
             "notebook_cleanup",
+            "document_classifications",
             "apps",
             "app_templates",
         ])
