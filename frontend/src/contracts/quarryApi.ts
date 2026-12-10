@@ -157,7 +157,14 @@ export type SendQueryEventHandlers = {
   onEvent: (event: SendQueryEvent) => void;
 };
 
+export type DocumentClassification = {
+  primaryCategoryId: string | null;
+  secondaryCategoryId: string | null;
+  textTruncated: boolean;
+};
+
 export type DealDocumentSummary = {
+  classification: DocumentClassification | null;
   addedAt?: string;
   sizeBytes?: number;
   uploadedByUserId?: number | null;

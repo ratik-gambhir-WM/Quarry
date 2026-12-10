@@ -11,7 +11,7 @@ This document migration runs first, followed by [notebooks](notebooks-postgres-p
 [templates and final legacy storage retirement](templates-postgres-pgvector-migration-plan.md).
 Reinspect code/manifests before implementation. Current code, not these proposed names, remains
 authoritative. Relevant baseline: [architecture](../docs/ARCHITECTURE.md),
-[storage](../docs/postgresql-storage.md), [hybrid search](../docs/hybrid-document-search.md).
+[storage](../docs/ARCHITECTURE.md#91-shared-postgresql-schema-version-6), [hybrid search](../docs/ARCHITECTURE.md#104-search).
 The inspected baseline has no pgvector dependency. Documents move to SQL in this migration;
 notebooks/templates and their shared legacy storage infrastructure remain operational until their turns.
 

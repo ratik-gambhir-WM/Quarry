@@ -84,7 +84,7 @@ while methods repeatedly check their availability at runtime.
   idempotency, branch history, context limits, and failure persistence.
 - Preserve authorization before canonical file loading, loaded-thread scope checks, bounded file
   resolution, upload limits, and final transaction guards. Apply the boundary-placement decision
-  in `docs/backend-boundary-checks.md` to any check whose location changes.
+  in `docs/ARCHITECTURE.md` to any check whose location changes.
 - Retain admission ownership across the detached run and blocking file work as currently
   implemented. Preserve revocation independent of provider/SSE backpressure, disconnect handling,
   partial-text persistence, and deletion barriers.

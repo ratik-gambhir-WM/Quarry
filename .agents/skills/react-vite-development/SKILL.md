@@ -111,8 +111,8 @@ uninspected area is a limitation, not a passing result.
 Evaluate a proposed improvement to Quarry's guidance on its merits. Explain the concrete benefit,
 tradeoffs, and verification, then update the relevant guidance explicitly when adopting it. Apply
 framework-specific recommendations only to capabilities Quarry actually uses; Vite client code
-has no Next.js server-component or App Router requirement. The evaluation is documented in
-[frontend-refactor-skill-evaluation.md](../../../docs/frontend-refactor-skill-evaluation.md).
+has no Next.js server-component or App Router requirement. Record adopted decisions in the affected
+guidance and the [architecture maintenance contract](../../../docs/ARCHITECTURE.md#maintenance-contract).
 
 ## Verification ladder
 
@@ -146,6 +146,9 @@ verify the port is no longer listening, including when inspection fails. Do not 
 listener that existed before the task or whose ownership is uncertain.
 
 ## Architecture completion gate
+
+Keep architecture updates in `docs/ARCHITECTURE.md`; use code/tests for feature details and the
+task handoff for verification results. Do not create or restore feature docs or standalone reports.
 
 After implementation, re-read the relevant sections of `docs/ARCHITECTURE.md`. Update it in the
 same change if routes, feature maturity, state ownership, UI/runtime boundaries, contracts,

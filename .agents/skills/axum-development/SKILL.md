@@ -44,7 +44,7 @@ introduced.
 ## Axum delivery rules
 
 Before adding or moving a check, use the
-[boundary placement decision](../../../docs/backend-boundary-checks.md#placement-decision-for-every-new-or-changed-check).
+[validation and authorization ownership](../../../docs/ARCHITECTURE.md#82-module-responsibilities).
 Name the inputs it needs and its earliest safe execution point. Explain a later check's concrete
 state/lifecycle dependency; do not classify caller-only checks as service logic merely because
 they describe a domain field. Route-level tests must demonstrate early rejection before product
@@ -109,16 +109,14 @@ work and preserve necessary guards at the actual operation.
   selected schema; validate its source checksum/catalog fingerprint and ownership/readiness on
   restart. Unknown layouts fail without deletion. There is no import, fallback or automatic reset. The explicitly invoked guarded MVP reset requires user authorization; it is not verification.
 - Bootstrap retains a dedicated-session application writer lease through all client clones; database
-  writes fail closed on ownership loss. Writes additionally serialize with a schema-scoped
-  transaction advisory lock at READ COMMITTED, preserving guards/activity/revisions/leases. Aggregate
-  reads use REPEATABLE READ, READ ONLY and ordinary reads use MVCC. Neither read path checks
+  writes fail closed on ownership loss. READ COMMITTED writes use resource row locks, conditional
+  revisions and constraints; there is no schema-wide runtime transaction lock. Document admission
+  and pruning share the queue lock, acquired before job/deal locks and held through commit.
+  Aggregate reads use REPEATABLE READ, READ ONLY; ordinary reads use MVCC. Neither read path checks
   writer ownership, session health or generation, including snapshot commit. Current access and
-  final-result/session checks remain in their owning domain/HTTP layers. Typed resource locks,
-  mutation RETURNING and database-clock deadlines are available; read APIs and READ ONLY
-  transactions reject locking queries/mutations. Resource CAS and lifecycle/parent locks protect canonical aggregates. Schema initialization has
-  its own startup-only advisory lock. Global write controls still protect worker/remote protocols
-  during the concurrency transition. Do not claim distributed application support from
-  independent reads or test-only transactions that bypass the global guard.
+  final-result/session checks remain in their owning domain/HTTP layers. Read APIs reject locking
+  queries and mutations. Preserve the application writer lease/generation fence; concurrent
+  transactions do not establish support for multiple application instances.
 - Template lexical indexing retains exact Unicode 6.1 folding and FTS5-compatible weighted BM25,
   owner/app scoping and stable ties. Its captured fixtures must continue to pass. Templates use typed subject/capability
   vector pairs in PostgreSQL. Documents use exact scoped cosine and indexed English/technical lexical search.
@@ -183,6 +181,9 @@ ambiguously owned listener.
 
 ## Architecture completion gate
 
+Keep architecture updates in `docs/ARCHITECTURE.md`; use code/tests for feature details and the
+task handoff for verification results. Do not create or restore feature docs or standalone reports.
+
 After implementation, re-read `docs/ARCHITECTURE.md`. Update it in the same change if endpoints,
 DTOs, layer responsibilities, dependencies, schemas, graph shape, data ownership, migrations,
 jobs, configuration, integrations, security/trust boundaries, error contracts, operational
@@ -197,14 +198,16 @@ uncertainty, and pre-existing failures separately.
 Server configuration requires redacted `QUARRY_DATABASE_URL`; the dedicated development database is
 `Quarry`. Pool/query/acquisition bounds are parsed only in `AppConfig`. Tests require an explicit URL
 ending in `_test`, use isolated random schemas and clean only namespaces they created. Keep development and test databases separate. No remote graph service is required. See
-`docs/postgresql-storage.md` for setup/recovery.
+`docs/ARCHITECTURE.md` for setup/recovery.
 
 ## Document vector prerequisite
 
-Provision vector 0.8.6 once per database in `quarry_extensions` using the explicit procedure in
-`docs/postgresql-storage.md`. Startup validates it; tests never install/drop the shared extension.
+Provision vector 0.8.6 once per database in `quarry_extensions` using
+`backend/tools/provision-pgvector.sql`, as described in `docs/ARCHITECTURE.md`. Startup validates it; tests never install/drop the shared extension.
 Document repositories use the same SQLx pool, qualified official vector codec and retained
 transactions. Preserve per-deal read snapshots and bounded final authorization. Numeric checks
 and immutable provider/model/dimension/preparation profiles are separate requirements. Exact
-cosine is the default; no ANN index or measured relevance/scale claim is implied. Keep the global
-writer lease and mutation serialization. See `docs/document-storage.md` for current limits/recovery.
+cosine is the default; no ANN index or measured relevance/scale claim is implied. Keep the
+application writer lease/generation fence and resource row coordination. Document admission and
+pruning share the queue lock. See `docs/ARCHITECTURE.md` and the owning repositories/tests for
+current bounds and recovery behavior.

@@ -197,7 +197,7 @@ describe("DataRoomPage", () => {
         if (outcome === "error") stored.reject(new Error("Files unavailable"));
         else stored.resolve(
           outcome === "files"
-            ? [{ fileId: "stored-1", displayName: "test.pdf" }]
+            ? [{ fileId: "stored-1", displayName: "test.pdf", classification: null }]
             : [],
         );
       });

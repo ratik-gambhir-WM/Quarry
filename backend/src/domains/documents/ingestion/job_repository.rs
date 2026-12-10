@@ -1,4 +1,4 @@
-//! Durable immutable input, bounded admission and database-clock attempt fencing.
+//! Persist ingestion inputs, queue admission, attempt claims, image checkpoints and job results.
 use super::service::{ProcessedDocument, UploadedDocument};
 use crate::{
     adapters::postgres::{
@@ -46,6 +46,7 @@ impl DocumentJobRepository {
     pub async fn prune(&self, seconds: u32) -> Result<(), RepositoryError> {
         self.db
             .transaction_result_async(|tx| async move {
+                lock_admission(&tx).await?;
                 // Request-owned work has no recovery worker. Expire it under the same
                 // mutation/row locks as claims and promotion, fencing any late owner.
                 let abandoned = tx
@@ -97,11 +98,11 @@ impl DocumentJobRepository {
         let profile = self.profile.id.clone();
         self.db
             .transaction_result_async(move |tx| async move {
+                lock_admission(&tx).await?;
                 crate::domains::deals::coordination::lock_authority(&tx, &deal, RowLock::Share)
                     .await?;
                 crate::domains::memberships::require_deal(&tx, &deal, actor, Capability::Upload)
                     .await?;
-                // Retained global mutation serialization bounds queue capacity across processes.
                 // No provider or canonical document work happens during admission.
                 if let Some((id, status, accepted_filename)) = tx
                     .read_one_with(
@@ -360,6 +361,27 @@ impl DocumentJobRepository {
         Ok(())
     }
 }
+// Admissions and pruning share this row so a replay/retry cannot return a deleted job.
+// Acquire it before job/deal locks and retain it through the transaction's commit.
+async fn lock_admission(tx: &PostgresTransaction) -> Result<(), PostgresError> {
+    tx.write(
+        Q::insert_into("app_metadata")
+            .value("key", "document_job_admission")
+            .value("value", "")
+            .on_conflict_do_nothing(["key"])
+            .build(),
+    )
+    .await?;
+    tx.lock_with(
+        Q::select("app_metadata")
+            .and_where(C::equal("key", "document_job_admission"))
+            .lock(RowLock::Update, LockWait::Wait)
+            .build(),
+        |_| Ok(()),
+    )
+    .await?;
+    Ok(())
+}
 fn failed_result(filename: String) -> ProcessedDocument {
     ProcessedDocument {
         filename,
@@ -548,5 +570,5 @@ fn prune_jobs(retention: u32) -> Result<SqlQuery, PostgresError> {
 }
 
 #[cfg(test)]
-#[path = "../../../../tests/unit/domains/documents/ingestion/repository_tests.rs"]
+#[path = "../../../../tests/unit/domains/documents/ingestion/job_repository_tests.rs"]
 mod tests;

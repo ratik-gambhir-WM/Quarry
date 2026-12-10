@@ -5,9 +5,14 @@ async fn failure_in_first_middle_and_final_batch_rolls_back_complete_document() 
     for ordinal in [1, 130, 260] {
         let db = database().await;
         save(&db, "file", "DEAL-SQL", "previous", 2).await;
+        let metadata: String =
+            sqlx::query_scalar("SELECT metadata_json FROM quarry_files WHERE file_id='file'")
+                .fetch_one(db.pool())
+                .await
+                .unwrap();
         sqlx::raw_sql(&format!("CREATE FUNCTION reject_chunk() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.char_start={} THEN RAISE EXCEPTION 'injected chunk failure'; END IF; RETURN NEW; END $$; CREATE TRIGGER reject_chunk BEFORE INSERT ON document_chunks FOR EACH ROW EXECUTE FUNCTION reject_chunk();",ordinal*100)).execute(db.pool()).await.unwrap();
         let (doc, chunks, bytes) = sample("file", "DEAL-SQL", "replacement", 260);
-        assert!(persist_document_and_chunks(
+        assert!(persist_test_document(
             &DocumentStore::new(db.clone()),
             "DEAL-SQL",
             1,
@@ -20,6 +25,15 @@ async fn failure_in_first_middle_and_final_batch_rolls_back_complete_document() 
         .is_err());
         let counts:(i64,i64,i64)=sqlx::query_as("SELECT (SELECT count(*) FROM quarry_file_versions),(SELECT count(*) FROM document_chunks),(SELECT count(*) FROM deal_activity_events WHERE kind='document_uploaded')").fetch_one(db.pool()).await.unwrap();
         assert_eq!(counts, (1, 2, 1));
+        assert_eq!(
+            sqlx::query_scalar::<_, String>(
+                "SELECT metadata_json FROM quarry_files WHERE file_id='file'"
+            )
+            .fetch_one(db.pool())
+            .await
+            .unwrap(),
+            metadata
+        );
         let (hits, _) = search(db.clone())
             .branches(1, "DEAL-SQL", Some("replacement"), None, 50)
             .await
@@ -37,7 +51,7 @@ async fn deferred_commit_failure_leaves_no_canonical_document() {
     let db = database().await;
     sqlx::raw_sql("CREATE FUNCTION reject_commit() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'injected deferred failure'; END $$; CREATE CONSTRAINT TRIGGER reject_commit AFTER INSERT ON quarry_file_versions DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION reject_commit();").execute(db.pool()).await.unwrap();
     let (doc, chunks, bytes) = sample("file", "DEAL-SQL", "new", 3);
-    assert!(persist_document_and_chunks(
+    assert!(persist_test_document(
         &DocumentStore::new(db.clone()),
         "DEAL-SQL",
         1,
@@ -98,7 +112,7 @@ async fn invalid_vectors_and_ordinal_gaps_reject_before_canonical_writes() {
             1 => chunks[1].embedding = Some(vec![1.0; 2]),
             _ => chunks[1].sequence_number = 5,
         }
-        assert!(persist_document_and_chunks(
+        assert!(persist_test_document(
             &DocumentStore::new(db.clone()),
             "DEAL-SQL",
             1,
@@ -122,6 +136,11 @@ async fn readers_see_only_complete_versions_and_cancelled_batches_never_publish(
     for cancel in [false, true] {
         let db = database().await;
         save(&db, "file", "DEAL-SQL", "previous", 2).await;
+        let metadata: String =
+            sqlx::query_scalar("SELECT metadata_json FROM quarry_files WHERE file_id='file'")
+                .fetch_one(db.pool())
+                .await
+                .unwrap();
         let key = i64::from(u32::from_be_bytes(
             uuid::Uuid::new_v4().as_bytes()[..4].try_into().unwrap(),
         ));
@@ -135,7 +154,7 @@ async fn readers_see_only_complete_versions_and_cancelled_batches_never_publish(
         let writer = db.clone();
         let task = tokio::spawn(async move {
             let (doc, chunks, bytes) = sample("file", "DEAL-SQL", "replacement", 260);
-            persist_document_and_chunks(
+            persist_test_document(
                 &DocumentStore::new(writer),
                 "DEAL-SQL",
                 1,
@@ -176,5 +195,43 @@ async fn readers_see_only_complete_versions_and_cancelled_batches_never_publish(
         }
         let count:i64=sqlx::query_scalar("SELECT count(*) FROM document_chunks c JOIN document_chunk_identities i USING(chunk_id) JOIN quarry_file_versions v USING(version_id) WHERE v.is_current=1").fetch_one(db.pool()).await.unwrap();
         assert_eq!(count, if cancel { 2 } else { 260 });
+        let current: String =
+            sqlx::query_scalar("SELECT metadata_json FROM quarry_files WHERE file_id='file'")
+                .fetch_one(db.pool())
+                .await
+                .unwrap();
+        if cancel {
+            assert_eq!(current, metadata);
+        } else {
+            assert_ne!(current, metadata);
+        }
     }
+}
+
+pub(crate) async fn persist_test_document(
+    files: &DocumentStore,
+    deal: &str,
+    actor: i64,
+    document: Document,
+    chunks: Vec<DocumentChunk>,
+    file_bytes: Vec<u8>,
+    attempt: Option<Attempt>,
+) -> Result<PersistedFileIdentity, RepositoryError> {
+    persist_document_and_chunks(
+        files,
+        deal,
+        actor,
+        ParsedDocument {
+            document,
+            chunks,
+            file_bytes,
+            classification: Some(crate::domains::documents::model::DocumentClassification {
+                primary_category_id: Some("product_architecture".into()),
+                secondary_category_id: Some("product_infrastructure".into()),
+                text_truncated: true,
+            }),
+        },
+        attempt,
+    )
+    .await
 }

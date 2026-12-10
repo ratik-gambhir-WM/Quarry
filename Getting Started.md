@@ -2,14 +2,14 @@
 
 PostgreSQL setup: use the existing server with a dedicated database named `Quarry`; export
 `QUARRY_DATABASE_URL=postgresql://localhost/Quarry` before launching. Tests use the separate
-`Quarry_test` database. Both need the pgvector extension provisioned once. Docker is not required: PostgreSQL is the only store. See [storage setup and recovery](docs/postgresql-storage.md).
+`Quarry_test` database. Both need the pgvector extension provisioned once. Docker is not required: PostgreSQL is the only store. See [storage setup and recovery](docs/ARCHITECTURE.md#91-shared-postgresql-schema-version-6).
 
 This guide covers local development for Quarry's browser and desktop applications.
 For a product overview and upcoming features, see the [README](README.md).
 The [architecture guide](docs/ARCHITECTURE.md) is the detailed reference for configuration,
 runtime boundaries, data recovery, and verification.
-For the main backend/frontend libraries, upstream documentation and their source locations in
-Quarry, see the [key dependency map](docs/dependencies.md).
+For build roots and dependency manifests, see the
+[architecture](docs/ARCHITECTURE.md#31-independent-build-roots).
 
 Run commands from the repository root unless a section names a different directory.
 
@@ -125,9 +125,9 @@ and runs template processing inside Axum.
 
 PostgreSQL (with pgvector) is the only product store: documents, notebooks and templates,
 including template classification, lexical postings and vectors. Startup initializes an empty
-PostgreSQL schema or validates version 5 and its catalog. A database from an earlier schema is
+PostgreSQL schema or validates version 6 and its catalog. A database from an earlier schema is
 refused intact; use a fresh database or the explicit guarded reset in
-[storage setup and recovery](docs/postgresql-storage.md). Do not delete stores as a setup shortcut.
+[storage setup and recovery](docs/ARCHITECTURE.md#91-shared-postgresql-schema-version-6). Do not delete stores as a setup shortcut.
 Retired storage containers and volumes are left untouched.
 
 ### Local addresses
@@ -229,7 +229,7 @@ Some opt-in tests require explicitly selected disposable services and remain ign
 suite. Do not enable them against a live store. Do not use startup or destructive database maintenance as verification commands.
 
 Before adding or moving backend validation or authorization, use the
-[boundary placement decision and review checklist](docs/backend-boundary-checks.md#placement-decision-for-every-new-or-changed-check).
+[validation and authorization ownership](docs/ARCHITECTURE.md#82-module-responsibilities).
 Caller-only checks and initial request authorization belong at the HTTP boundary; checks needing
 loaded state, atomic permissions, or ongoing revocation remain at the operation they protect.
 Use `handler/validate.rs` for reusable request validation and verify rejection order through the
@@ -262,7 +262,7 @@ contract changes. Reserve `npm run build:desktop` for packaging/release validati
 - **Legacy preview failure:** run `npx playwright install chromium` in the external service checkout.
 - **Office conversion failure:** install LibreOffice and check `QUARRY_SOFFICE` if using an override.
 - **AI unavailable:** check the backend provider configuration. Hybrid search is disabled by default
-  and offers explicit keyword fallback; see [hybrid search guidance](docs/hybrid-document-search.md).
+  and offers explicit keyword fallback; see [hybrid search guidance](docs/ARCHITECTURE.md#104-search).
 - **Desktop build failure:** revisit Tauri system dependencies; on macOS, check `xcode-select -p`.
 
 ## Repository and runtime map
@@ -272,15 +272,14 @@ contract changes. Reserve `npm run build:desktop` for packaging/release validati
 | `frontend/` | Shared React/Vite UI, routes, contracts, and platform adapters |
 | `frontend/src-tauri/` | Validated IPC, native dialogs/files, and desktop API relay |
 | `backend/` | Axum routes, product services, persistence, document processing, search, and AI orchestration |
-| `docs/` | Canonical architecture, domain model, and focused operational guidance |
+| `docs/ARCHITECTURE.md` | Overall architecture and runtime boundaries |
 | `.agents/skills/` | Repository-specific development and verification guidance |
 | `quarry` | Repository-root development launcher |
 
 Web and desktop share the same product behavior. Web uses `BrowserRouter` and browser HTTP;
 desktop uses `HashRouter` and Tauri IPC to the same backend. PostgreSQL owns durable product and
-embedded template data, including all search artifacts. Document jobs and several caches
-remain in memory. Authentication and membership checks are implemented, but production tenancy,
+embedded template data, including all search artifacts. Document jobs are durable in PostgreSQL; preview caches remain in memory. Authentication and membership checks are implemented, but production tenancy,
 identity lifecycle, CI, and deployment automation remain incomplete.
 
 Read [AGENTS.md](AGENTS.md) before contributing and consult the
-[architecture](docs/ARCHITECTURE.md) and [domain model](docs/DOMAIN_MODEL.md) for detailed contracts.
+[architecture](docs/ARCHITECTURE.md), code and tests for implementation contracts.

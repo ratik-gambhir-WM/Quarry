@@ -258,7 +258,7 @@ async fn writer_loss_during_write_transactions_rolls_back_before_takeover_writes
     });
     ready.await.unwrap();
     terminate_writer(&c, pid).await;
-    // Takeover must complete even while the stale aggregate holds WRITE_LOCK.
+    // Takeover must complete even while the stale transaction has uncommitted writes.
     let next = c.clone().with_writer_lease().await.unwrap();
     release.send(()).unwrap();
     assert!(matches!(
@@ -328,13 +328,13 @@ async fn takeover_waits_for_a_transaction_already_at_the_commit_fence() {
 }
 
 #[tokio::test]
-async fn a_transaction_waiting_for_the_aggregate_lock_rejects_takeover_before_running_work() {
+async fn a_transaction_waiting_for_a_row_lock_rejects_takeover_before_commit() {
     let c = client().await;
     let writer = c.clone().with_writer_lease().await.unwrap();
     let pid = writer_pid(&writer).await;
+    writer.write_async(insert("blocked-row")).await.unwrap();
     let mut blocker = c.pool().begin().await.unwrap();
-    sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended(current_schema(),$1))")
-        .bind(WRITE_LOCK)
+    sqlx::query("SELECT value FROM app_metadata WHERE key='blocked-row' FOR UPDATE")
         .execute(&mut *blocker)
         .await
         .unwrap();
@@ -342,12 +342,16 @@ async fn a_transaction_waiting_for_the_aggregate_lock_rejects_takeover_before_ru
         .fetch_one(&mut *blocker)
         .await
         .unwrap();
-    let called = Arc::new(std::sync::atomic::AtomicBool::new(false));
-    let operation_called = called.clone();
     let task = tokio::spawn(async move {
         writer
-            .transaction_async(|_| async move {
-                operation_called.store(true, std::sync::atomic::Ordering::Relaxed);
+            .transaction_async(|tx| async move {
+                tx.write(
+                    SqlBuilder::update("app_metadata")
+                        .set("value", "stale")
+                        .and_where(Condition::equal("key", "blocked-row"))
+                        .build(),
+                )
+                .await?;
                 Ok(())
             })
             .await
@@ -360,6 +364,14 @@ async fn a_transaction_waiting_for_the_aggregate_lock_rejects_takeover_before_ru
         task.await.unwrap(),
         Err(PostgresError::WriterLeaseLost)
     ));
-    assert!(!called.load(std::sync::atomic::Ordering::Relaxed));
+    let value: String =
+        sqlx::query_scalar("SELECT value FROM app_metadata WHERE key='blocked-row'")
+            .fetch_one(c.pool())
+            .await
+            .unwrap();
+    assert_eq!(
+        value, "text",
+        "stale writes must roll back after row-lock waits"
+    );
     next.close().await;
 }

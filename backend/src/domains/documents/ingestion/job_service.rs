@@ -1,7 +1,7 @@
 //! Durable document workers and database-polled SSE snapshots.
 use super::{
+    job_repository::{DocumentJobRepository, Job},
     jobs::DocumentJobEvent,
-    repository::{DocumentJobRepository, Job},
     service::{DocumentIngestionService, UploadedDocument},
 };
 use crate::shared::error::ServiceResult;
