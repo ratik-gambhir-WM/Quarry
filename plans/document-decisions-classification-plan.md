@@ -59,9 +59,9 @@ not add UI behavior or a Tauri command.
 | --- | --- |
 | [Ingestion routes](../backend/src/domains/documents/ingestion/route.rs) and [handlers](../backend/src/domains/documents/ingestion/handler.rs) | Existing synchronous batch and asynchronous single-file entrypoints, multipart validation and authenticated actor. No route changes. |
 | [Ingestion service](../backend/src/domains/documents/ingestion/service.rs) | `prepare_and_commit` already checks authority/profile, reconciles committed uploads, parses, checkpoints accepted image text, embeds and persists. After the checkpoint, join classification with the existing embedding call. |
-| [Job service](../backend/src/domains/documents/ingestion/job_service.rs) and [job repository](../backend/src/domains/documents/ingestion/repository.rs) | Existing input retention, bounded admission, claim tokens, database-clock lease, failure, explicit retry and background recovery. No job schema changes. |
+| [Job service](../backend/src/domains/documents/ingestion/job_service.rs) and [job repository](../backend/src/domains/documents/ingestion/job_repository.rs) | Existing input retention, bounded admission, claim tokens, database-clock lease, failure, explicit retry and background recovery. No job schema changes. |
 | [OpenAI adapter](../backend/src/adapters/openai/client.rs) and [bootstrap](../backend/src/app/bootstrap.rs) | Existing injected client and validated credential; bootstrap already constructs a shared reqwest client. |
-| [Persistence preparation](../backend/src/domains/documents/ingestion/persistence.rs) | Already creates file metadata containing `documentId`, `sourceType`, `tokenCount` and `renderedPdfPath`. Add a nested `classification` value here. |
+| [Persistence preparation](../backend/src/domains/documents/ingestion/document_commit.rs) | Already creates file metadata containing `documentId`, `sourceType`, `tokenCount` and `renderedPdfPath`. Add a nested `classification` value here. |
 | [File repository](../backend/src/domains/documents/store/repository.rs) | Already upserts `metadata_json` in the transaction publishing the complete file/chunks/current selection/activity/job result. Its list query already loads current documents. |
 | [Schema](../backend/src/app/schema.sql) | `quarry_files.metadata_json` is JSON-validated text. No DDL change is needed. |
 
@@ -483,9 +483,9 @@ runtimes. No schema/reset/dependency/UI work should appear in that implementatio
 
 ## 12. Architecture impact and simplicity check
 
-At implementation time, update [ARCHITECTURE.md](../docs/ARCHITECTURE.md) and
-[document storage](../docs/document-storage.md) to describe the concurrent provider step, the
-dedicated prompt asset, current-file metadata field, list response, prefix limitation and failure
+At implementation time, update the overall [architecture](../docs/ARCHITECTURE.md) to describe
+the concurrent provider step, dedicated prompt asset, current-file metadata field, list response,
+prefix limitation and failure
 dependency. Document Decisions as the
 small direct-HTTP exception to existing Rig-backed operations. Keep the documented schema version
 and reset procedures unchanged; no DDL is proposed.

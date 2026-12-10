@@ -8,7 +8,7 @@ Date: 2026-11-12. Status: proposed follow-up PR; no implementation or data chang
 Depends on the shared extension/vector/bulk/search contract in
 [Plan 1](documents-postgres-pgvector-migration-plan.md#2-common-storage-and-search-decisions-for-all-three-plans).
 Followed by [templates and final legacy storage retirement](templates-postgres-pgvector-migration-plan.md).
-Baseline: [notebook API](../docs/notebook-api.md) and [architecture](../docs/ARCHITECTURE.md).
+Baseline: [notebook API](../docs/ARCHITECTURE.md#77-personal-notebooks-and-durable-saves) and [architecture](../docs/ARCHITECTURE.md).
 
 ## 1. Outcome and deliberate behavior change
 
@@ -216,6 +216,6 @@ database suite with real pgvector and fake providers. Run frontend `npm run type
 clients change; native fmt/Clippy/tests for relay changes. Confirm commands against live manifests.
 Manually inspect any changed save/retry/conflict/search UI, focus, themes and reduced motion.
 
-Update architecture, notebook/storage/API recovery documentation, verification record and affected
+Update the overall architecture, report verification in the handoff and update affected
 guidance with the actual new commit boundary. Review errors, authorization placement, concurrency,
 performance and scoped refactoring. Architecture impact of this planning-only file: none.

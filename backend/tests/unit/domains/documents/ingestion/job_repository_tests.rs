@@ -17,6 +17,87 @@ fn input(content: &str) -> UploadedDocument {
 }
 
 #[tokio::test]
+async fn pruning_and_retry_admission_take_turns_and_return_a_retained_job() {
+    async fn blocked_by(db: &PostgresClient, blocker: i32) -> i32 {
+        tokio::time::timeout(std::time::Duration::from_secs(5), async {
+            loop {
+                let waiting: Option<i32> = sqlx::query_scalar(
+                    "SELECT pid FROM pg_stat_activity WHERE $1=ANY(pg_blocking_pids(pid)) LIMIT 1",
+                )
+                .bind(blocker)
+                .fetch_optional(db.pool())
+                .await
+                .unwrap();
+                if let Some(pid) = waiting {
+                    return pid;
+                }
+                tokio::task::yield_now().await;
+            }
+        })
+        .await
+        .expect("queue operation must wait for the preceding transaction")
+    }
+
+    for prune_first in [true, false] {
+        let db = database().await;
+        let jobs = repository(db.clone());
+        let (old_id, _) = jobs
+            .admit("DEAL-SQL".into(), 1, input("retry-prune"), true)
+            .await
+            .unwrap();
+        sqlx::query("UPDATE document_jobs SET status='failed', updated_at=0 WHERE job_id=$1")
+            .bind(&old_id)
+            .execute(db.pool())
+            .await
+            .unwrap();
+
+        // Pause the first operation at the job row, after it acquires the queue lock.
+        let mut held = db.pool().begin().await.unwrap();
+        let blocker: i32 = sqlx::query_scalar("SELECT pg_backend_pid()")
+            .fetch_one(&mut *held)
+            .await
+            .unwrap();
+        sqlx::query("SELECT job_id FROM document_jobs WHERE job_id=$1 FOR UPDATE")
+            .bind(&old_id)
+            .execute(&mut *held)
+            .await
+            .unwrap();
+        let prune_jobs = jobs.clone();
+        let retry_jobs = jobs.clone();
+        let prune = async move { prune_jobs.prune(600).await.unwrap() };
+        let retry = async move {
+            retry_jobs
+                .admit("DEAL-SQL".into(), 1, input("retry-prune"), true)
+                .await
+                .unwrap()
+        };
+        let (pruning, retrying) = if prune_first {
+            let pruning = tokio::spawn(prune);
+            let first = blocked_by(&db, blocker).await;
+            let retrying = tokio::spawn(retry);
+            blocked_by(&db, first).await;
+            (pruning, retrying)
+        } else {
+            let retrying = tokio::spawn(retry);
+            let first = blocked_by(&db, blocker).await;
+            let pruning = tokio::spawn(prune);
+            blocked_by(&db, first).await;
+            (pruning, retrying)
+        };
+        held.commit().await.unwrap();
+        pruning.await.unwrap();
+        let (id, _) = retrying.await.unwrap();
+        assert_eq!(id == old_id, !prune_first);
+        assert_eq!(jobs.job(&id).await.unwrap().status, "queued");
+        let count: i64 = sqlx::query_scalar("SELECT count(*) FROM document_jobs")
+            .fetch_one(db.pool())
+            .await
+            .unwrap();
+        assert_eq!(count, 1);
+    }
+}
+
+#[tokio::test]
 async fn concurrent_admissions_preserve_actor_capacity_and_same_input_replay() {
     let db = database().await;
     let jobs = repository(db.clone());

@@ -20,7 +20,7 @@ When instructions disagree, use this order:
 4. Current code, manifests, lockfiles, and tests.
 5. [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the maintained architecture narrative.
 6. READMEs as historical context.
-7. Files under `plans/` and the retained architecture `.docx` reports as design inputs only.
+7. Files under `plans/` and `discovery/` as design inputs only.
 
 Code is the final authority. The root README is a product overview; use
 [`Getting Started.md`](Getting%20Started.md) for developer onboarding. Preserve the implemented
@@ -80,7 +80,7 @@ broadly reformat unrelated work.
 | `frontend/` | Shared React/Vite source for web and desktop UI | npm + `package-lock.json` |
 | `frontend/src-tauri/` | Tauri 2 shell, native capabilities, desktop API relay | Cargo |
 | `backend/` | Axum product API and Rust application core | Cargo |
-| `docs/` | Canonical Markdown architecture, domain model, retained reports | none |
+| `docs/ARCHITECTURE.md` | Overall architecture and runtime boundaries | none |
 | `plans/` | Tracked implementation plans retained as design inputs; not an authoritative product contract | none |
 
 There is no root workspace manifest or root task runner. Run commands from the correct
@@ -188,8 +188,9 @@ request -> router -> handler -> service -> repository/client
   including at snapshot commit. Aggregate writes use resource row locks, conditional revisions,
   lease guards and constraints at READ COMMITTED; there is no schema-wide runtime transaction lock.
   Read aggregates use a repeatable-read snapshot. Keep helpers on the same transaction/connection.
-  Document queue admissions alone lock one `app_metadata` row to enforce shared queue limits;
-  other resource writes do not acquire that row. Typed resource locks, mutation RETURNING and
+  Document queue admissions and pruning share one `app_metadata` row to enforce queue limits
+  and keep retry/replay decisions atomic with retention cleanup; other resource writes do not
+  acquire that row. Typed resource locks, mutation RETURNING and
   database-clock deadlines are available in the query layer; read-only runners reject locking
   SELECT and mutations. The single application writer lease/generation fence remains; concurrent
   transactions do not establish support for multiple application instances.
@@ -201,11 +202,11 @@ request -> router -> handler -> service -> repository/client
 - Keep `QUARRY_EMBEDDING_DIMENSION` aligned with both document and notebook vector columns. Template vectors use
   `OPENAI_SLIDE_EMBEDDING_DIMENSIONS` as an independently rendered `vector(T)` family. A configuration change does not resize existing indexes;
   do not add automatic drop/recreation or pad/truncate vectors. A requested dimension change needs
-  a drained, explicitly scoped operation and a re-embedding plan for populated projections; see
-  `docs/postgresql-storage.md` for the verified-empty-index case.
+  a drained, explicitly scoped operation and a re-embedding plan for populated projections;
+  inspect the schema and dimension checks in `backend/src/app/migrations.rs` before proceeding.
 - Document jobs retain durable SQL inputs, attempts and results; preview caches remain in memory.
-- See `docs/postgresql-storage.md` for server-only URL/pool configuration, isolated PostgreSQL
-  tests, backups and recovery.
+- See `docs/ARCHITECTURE.md` for server-only URL/pool configuration, isolated PostgreSQL
+  tests and recovery behavior.
 
 ## Frontend development rules
 
@@ -224,7 +225,7 @@ request -> router -> handler -> service -> repository/client
 - Preserve semantic HTML, accessible names, keyboard/focus behavior, reduced-motion behavior,
   and visible async feedback.
 - Include purposeful motion when building or changing UI. Read
-  [`docs/interface-motion.md`](docs/interface-motion.md), reuse the existing timing/easing tokens
+  [UI and motion architecture](docs/ARCHITECTURE.md#56-ui-and-styling-system), reuse the existing timing/easing tokens
   and shared controls, keep keyboard-triggered changes instant, and implement reduced-motion and
   interruption behavior in the same change. Preserve state, focus, and scroll rather than remounting
   content to replay an animation. Verify the animated and immediate paths before handoff.
@@ -294,7 +295,7 @@ being changed, keep abstractions proportional to its complexity, and preserve un
   Because `autotests = false`, wire every test/support module into the crate's test-only module
   tree and verify it is compiled; the architecture suite enforces this separation.
 - Before adding, moving, or reviewing a backend check, apply the
-  [boundary placement decision](docs/backend-boundary-checks.md#placement-decision-for-every-new-or-changed-check).
+  [validation and authorization ownership](docs/ARCHITECTURE.md#82-module-responsibilities).
   State the loaded-state or lifecycle reason for any check kept later; a business-logic label
   alone is not a reason to delay a caller-only check.
 - Keep handlers thin and body-consuming extractors last. Check every client-controlled path,
@@ -319,7 +320,7 @@ being changed, keep abstractions proportional to its complexity, and preserve un
   Follow existing client/service offloading patterns.
 - Do not write ad hoc SQL in handlers/services. Use bound parameters through the owned PostgreSQL query modules/client,
   and preserve transaction and file-version invariants when changing persistence.
-- Update migration tests and architecture/recovery documentation for schema or graph changes. Do
+- Update migration tests and `docs/ARCHITECTURE.md` for schema or graph changes. Do
   not edit local PostgreSQL test schemas, ignored `backend/data/`, or `.env` files as implementation
   shortcuts.
 - Optional OpenAI and WM AI capabilities must fail explicitly when invoked but unconfigured;
@@ -425,7 +426,7 @@ launcher exits.
 - Make forward migration and rollback/recovery behavior explicit.
 - Protect existing local data; use temporary databases in tests.
 - Verify transactionality, idempotency, foreign keys, current-version uniqueness, and failure paths.
-- Update the canonical architecture and recovery procedure when the operational rollout changes.
+- Update operational rollout and recovery behavior in `docs/ARCHITECTURE.md` when it changes.
 
 ### When changing Tauri capabilities
 
@@ -443,12 +444,12 @@ launcher exits.
   the configuration sections of `docs/ARCHITECTURE.md` as the documented environment schema.
 - Do not put provider keys or passwords in `VITE_*`, browser storage, client bundles, or Tauri
   command arguments. The user-authorized bearer-session cache in `localStorage` is a deliberate
-  exception, documented in `docs/authentication.md`; never expand it to other secrets.
+  exception, documented in `docs/ARCHITECTURE.md`; never expand it to other secrets.
 - Users have salted Argon2id password hashes; only public profile fields are serialized. Sessions
   store token digests in PostgreSQL. The app restores unexpired bearer sessions from origin-scoped
   `localStorage` and sends a matching `X-User-Id` consistency header; the token is the identity authority.
 - User-provided API-key collection was removed. AI services use server-side `OPENAI_API_KEY`.
-  Job titles grant no privileges. See `docs/authentication.md` for current limits and reset policy.
+  Job titles grant no privileges. See `docs/ARCHITECTURE.md` for current limits and reset policy.
 - Preserve request limits, filename/path validation, safe URL policy, CORS allowlists, sanitized
   error responses, and activity-log redaction.
 - New server endpoints need real authorization before public production use; client-side route
@@ -484,10 +485,13 @@ or deleting them.
 - Keep `docs/ARCHITECTURE.md` descriptive: distinguish current implementation, uncommitted work,
   known gaps, and intended evolution.
 - Record durable decisions that change a trust boundary, runtime split, data owner, public API
-  version, or destructive rollout in the canonical architecture and an appropriately scoped
-  standalone document when more detail is required.
+  version, or destructive rollout in `docs/ARCHITECTURE.md`.
 - Update commands from manifests, not memory. Never document a check that does not exist.
-- Do not treat or link `plans/` files as canonical documentation.
+- Keep maintained technical documentation in the overall `docs/ARCHITECTURE.md`, code/tests,
+  `AGENTS.md`, `CLAUDE.md`, and project skills. Do not create or restore feature-specific docs,
+  companion guides, or standalone verification reports. Keep architecture updates concise.
+- `plans/` and `discovery/` hold design inputs, not current implementation contracts. Report
+  verification results in the task handoff instead of creating a report file.
 - If code and documentation drift, update both in the same change or call out the drift explicitly.
 
 ## Definition of done
@@ -534,5 +538,5 @@ Evaluate conflicting skill recommendations against Quarry's actual stack and con
 recommendation improves correctness, accessibility, maintainability, performance, or verification,
 explain the evidence, tradeoffs, and checks, then update the affected Quarry guidance explicitly
 in the same change before treating it as the new rule. A difference from Ring's preferred
-framework or library is not itself a defect. See
-[the skill evaluation](docs/frontend-refactor-skill-evaluation.md) for the adopted decisions.
+framework or library is not itself a defect. Record adopted decisions in the affected guidance
+and the [architecture maintenance contract](docs/ARCHITECTURE.md#maintenance-contract).

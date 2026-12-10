@@ -9,7 +9,7 @@ Status: proposed implementation PR, not a runtime change.
 Retains design context from [Plan 1's shared storage/search contract](documents-postgres-pgvector-migration-plan.md#2-common-storage-and-search-decisions-for-all-three-plans)
 and follows [the notebook migration](notebooks-postgres-pgvector-migration-plan.md).
 This PR owns final removal of legacy storage only after all three domains have stopped using it.
-Baseline: [template ownership](../docs/template-ownership.md) and [architecture](../docs/ARCHITECTURE.md).
+Baseline: [template ownership](../docs/ARCHITECTURE.md#75-template-catalog) and [architecture](../docs/ARCHITECTURE.md).
 Documents and notebooks now use PostgreSQL search and durable jobs; their implementation, not the
 older migration proposals, is the execution reference. The current product schema is 4, with SQLx
 0.8.6, pgvector Rust 0.4.2 and the separately provisioned pgvector extension 0.8.6 in
@@ -433,7 +433,7 @@ QUARRY_TEST_DATABASE_URL=postgresql://localhost/Quarry_test cargo test --locked 
 ```
 
 Inspect formatting changes without overwriting unrelated work. Provision extension 0.8.6 once using
-`backend/tools/provision-pgvector.sql` as documented in `docs/postgresql-storage.md`; tests never
+`backend/tools/provision-pgvector.sql` as documented in `docs/ARCHITECTURE.md`; tests never
 install/drop it. Reuse notebook rollback/fence/snapshot/independent-pool fixtures and document
 codec/read-independence tests, keeping all added test helpers manually wired under `backend/tests/`.
 Run launcher syntax (`bash -n quarry`) and its suite (`python3 tests/test_quarry_launcher.py`) from

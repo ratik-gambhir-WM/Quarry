@@ -106,7 +106,7 @@ QUARRY_TEST_DATABASE_URL=postgresql://localhost/Quarry_test cargo test --locked 
 Add `cargo build --locked --release` when release compilation, feature flags, or packaging changed.
 
 For backend code changes affecting validation or authorization, follow the
-[boundary verification checklist](../../../docs/backend-boundary-checks.md#placement-decision-for-every-new-or-changed-check).
+[validation and authorization ownership](../../../docs/ARCHITECTURE.md#82-module-responsibilities).
 Use `cargo test --locked --lib architecture_tests` as the focused dependency gate; the full backend
 suite includes it. Also verify early rejection through the real handler path and retain tests for
 state-dependent permission/freshness guards. Passing source-dependency checks alone does not prove
@@ -183,6 +183,9 @@ working should be supported by recent evidence or explicitly described as not ru
 
 ## Mandatory architecture-impact check
 
+Keep architecture updates in `docs/ARCHITECTURE.md`; use code/tests for feature details and the
+task handoff for verification results. Do not create or restore feature docs or standalone reports.
+
 Every feature, refactor, fix, contract change, configuration change, and infrastructure change
 must finish by re-reading the relevant sections of `docs/ARCHITECTURE.md` and comparing them with
 the final diff.
@@ -217,17 +220,17 @@ Never claim a check passed when it was skipped, unavailable, timed out, or only 
 
 For PostgreSQL changes, include actual constraints/rollback, read snapshots, bounded pool failures,
 write-lease lifetime/loss, read independence before/during/after writer loss, concurrent resource
-lock/CAS primitives and captured template lexical parity. The global production write guard remains;
-test-only unguarded transactions prove primitives, not completed multi-instance domain safety.
+lock/CAS primitives and captured template lexical parity. Resource row coordination and the
+application writer lease/generation fence remain; concurrent transactions do not prove multi-instance safety.
 Domain claims/recovery and remote fencing still need their own integration evidence. Preserve
 and report ownership of validation processes/ports, containers, volumes and schemas; clean only
-those created by the current task. See `docs/postgresql-storage.md`.
+those created by the current task. See `docs/ARCHITECTURE.md`.
 
 ## Document SQL cutover verification
 
 Real document/vector tests require the explicitly provisioned vector 0.8.6 extension in the
 separate `quarry_extensions` schema of the selected `_test` database. Follow
-`docs/postgresql-storage.md`; never install/drop it per test or use the explicit destructive
+`docs/ARCHITECTURE.md`; never install/drop it per test or use the explicit destructive
 `reset_postgres --confirm-reset` utility as verification. Cover complete multi-batch rollback,
 deferred failure, old/new snapshots, cancellation, immutable image input, token/DB-clock fencing,
 identity convergence, profile/current authorization and legacy DTO/fusion behavior. Document

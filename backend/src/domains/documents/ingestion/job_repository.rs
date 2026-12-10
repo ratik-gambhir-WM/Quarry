@@ -46,6 +46,7 @@ impl DocumentJobRepository {
     pub async fn prune(&self, seconds: u32) -> Result<(), RepositoryError> {
         self.db
             .transaction_result_async(|tx| async move {
+                lock_admission(&tx).await?;
                 // Request-owned work has no recovery worker. Expire it under the same
                 // mutation/row locks as claims and promotion, fencing any late owner.
                 let abandoned = tx
@@ -97,24 +98,7 @@ impl DocumentJobRepository {
         let profile = self.profile.id.clone();
         self.db
             .transaction_result_async(move |tx| async move {
-                // Only admissions share this row: global retained/active/byte limits and
-                // per-actor idempotency must be checked against other admissions atomically.
-                tx.write(
-                    Q::insert_into("app_metadata")
-                        .value("key", "document_job_admission")
-                        .value("value", "")
-                        .on_conflict_do_nothing(["key"])
-                        .build(),
-                )
-                .await?;
-                tx.lock_with(
-                    Q::select("app_metadata")
-                        .and_where(C::equal("key", "document_job_admission"))
-                        .lock(RowLock::Update, LockWait::Wait)
-                        .build(),
-                    |_| Ok(()),
-                )
-                .await?;
+                lock_admission(&tx).await?;
                 crate::domains::deals::coordination::lock_authority(&tx, &deal, RowLock::Share)
                     .await?;
                 crate::domains::memberships::require_deal(&tx, &deal, actor, Capability::Upload)
@@ -376,6 +360,27 @@ impl DocumentJobRepository {
         self.db.write_async(Ok(query)).await?;
         Ok(())
     }
+}
+// Admissions and pruning share this row so a replay/retry cannot return a deleted job.
+// Acquire it before job/deal locks and retain it through the transaction's commit.
+async fn lock_admission(tx: &PostgresTransaction) -> Result<(), PostgresError> {
+    tx.write(
+        Q::insert_into("app_metadata")
+            .value("key", "document_job_admission")
+            .value("value", "")
+            .on_conflict_do_nothing(["key"])
+            .build(),
+    )
+    .await?;
+    tx.lock_with(
+        Q::select("app_metadata")
+            .and_where(C::equal("key", "document_job_admission"))
+            .lock(RowLock::Update, LockWait::Wait)
+            .build(),
+        |_| Ok(()),
+    )
+    .await?;
+    Ok(())
 }
 fn failed_result(filename: String) -> ProcessedDocument {
     ProcessedDocument {

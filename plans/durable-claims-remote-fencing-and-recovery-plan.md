@@ -26,9 +26,8 @@ claim that work is committed or merged. Start the follow-up branch from that PR'
 result, inspect the actual code and rerun the inventory before implementation.
 
 This file is a design input. [Architecture](../docs/ARCHITECTURE.md) describes the current
-product; [storage verification](../docs/postgresql-storage-verification.md) records the
-completed checks and their limits. Neither multiple application writers nor distributed
-worker safety is enabled today.
+product; the implementation handoff records completed checks and their limits. Neither multiple
+application writers nor distributed worker safety is enabled today.
 
 ## 1. Completed foundation to preserve
 
@@ -387,10 +386,8 @@ Preserve adapter/route tests for revisions, retained drafts, retries, destructiv
 late responses, duplicate prevention and focus/announcements. Inspect changed UI paths, both
 applicable runtimes, themes, viewports and reduced motion. Follow project review/refactoring gates.
 
-Update current architecture and recovery guidance in the implementation PR: `docs/ARCHITECTURE.md`,
-`docs/postgresql-storage.md`, its verification record, `docs/notebook-api.md`,
-`docs/deal-permanent-deletion.md`, `docs/template-ownership.md`, `docs/authentication.md`,
-`docs/backend-boundary-checks.md`, `AGENTS.md` and affected project skills. Describe actual claim/
+Update `docs/ARCHITECTURE.md`, `AGENTS.md`, `CLAUDE.md` and affected project skills in the
+implementation PR; report verification in the handoff. Describe actual claim/
 retention/schema/remote semantics, replica budgets, revocation timing, deployment limits and rollout.
 Remove single-writer guidance only with the code removal; do not describe planned support as current.
 

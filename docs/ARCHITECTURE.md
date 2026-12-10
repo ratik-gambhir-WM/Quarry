@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Canonical current-state architecture reference |
+| Status | Overall current-state architecture reference |
 | Last verified | 2026-09-25 |
 | Repository snapshot | Live working tree; templates run inside Axum |
 | Audience | Quarry developers, reviewers, operators, and coding agents |
@@ -12,25 +12,26 @@ This document describes the implementation in the live repository, not an ideali
 When it disagrees with code, manifests, lockfiles, or tests, the executable repository is the
 authority and this document should be corrected in the same change.
 
-For a focused map of product-domain ownership, implemented versus reserved domains, canonical
-entities, projections, ephemeral state, identifiers, and model gaps, see the companion
-[`DOMAIN_MODEL.md`](DOMAIN_MODEL.md). This architecture guide remains the source for runtime and
-deployment boundaries; the domain-model guide expands the product/data semantics without turning
-planned domain scaffolds into implemented capabilities.
+Product-domain responsibilities and data ownership are summarized below; code, schemas and tests
+provide the detailed contracts. Planned domain scaffolds do not imply implemented capabilities.
 
 The backend topology described here includes the live domain-modularization change. Confirm
 `git status --short` before relying on working-tree code as a committed baseline.
 
 The root [README](../README.md) provides the product overview, feature status, and roadmap direction;
 [Getting Started](../Getting%20Started.md) covers dependencies, setup, commands, and verification.
-The [key dependency map](dependencies.md) links backend/frontend libraries to their upstream
-documentation and the directories where Quarry integrates them.
+Build roots and dependency manifests are listed below; use the manifests and lockfiles for exact versions.
 The current code has a broader Tauri
 boundary: desktop product API traffic, PDF bytes, multipart uploads, and document-job events cross
 Tauri IPC before reaching the same Axum API used by the browser. This document records that
 implemented path in detail.
 
 ## Maintenance contract
+
+This is the only maintained architecture document. Keep updates concise and use code/tests for
+feature details. Do not create or restore feature guides, companion documents or verification
+reports. Agent rules live in `AGENTS.md`, `CLAUDE.md` and project skills; `plans/` and `discovery/`
+remain design inputs. Existing READMEs and Getting Started cover overview and onboarding.
 
 Every feature, refactor, fix, API/data/configuration change, and infrastructure change must begin
 by reading the relevant sections of this document and end with an architecture-impact check.
@@ -43,9 +44,8 @@ Agent-led frontend changes use the project frontend and verification skills toge
 globally installed `refactor` and `dev-refactor-frontend` skills; the refactoring skills are not
 vendored under `.agents/skills/`. Review records applicable coverage, evidence, and finding
 dispositions. External recommendations can improve Quarry's guidance after an explicit
-evaluation and update; they do not silently redefine the runtime or framework contract. See
-[the frontend refactor skill evaluation](frontend-refactor-skill-evaluation.md) for the source,
-adopted improvements, and adaptations for Quarry's React/Vite architecture.
+evaluation and update to the affected guidance; they do not silently redefine the runtime or
+framework contract.
 
 ## 1. Executive summary
 
@@ -79,12 +79,12 @@ processing results atomically in PostgreSQL. Notebook search sets and template c
 lexical postings and typed subject/capability vector pairs are also PostgreSQL-owned; schema 5
 retired the remote graph store entirely, so no graph service, Docker container or remote projection
 is required at startup. This MVP cutover uses a fresh schema, with an explicitly invoked guarded
-reset; there is no populated-data migration or automatic reset. See [document storage](document-storage.md).
+reset; there is no populated-data migration or automatic reset. See [document storage](#93-atomic-document-publication-and-durable-recovery).
 
 Quarry is a tested development foundation, not a production-secure deployment. Username/password
 authentication, revocable sessions, private-resource ownership, deal membership capabilities and bounded local auth throttling are
 implemented. Organization tenancy, distributed abuse protection, general multi-instance worker coordination, production
-storage and deployment manifests remain absent. Pull-request CI is described in section 14.4. See [authentication](authentication.md).
+storage and deployment manifests remain absent. Pull-request CI is described in section 14.4. See [authentication](#12-security-and-trust-boundaries).
 
 ## 2. System context
 
@@ -147,9 +147,7 @@ Quarry/
 ├── AGENTS.md                         repository-wide agent rules
 ├── quarry                            root-only local process launcher
 ├── docs/
-│   ├── ARCHITECTURE.md               this canonical Markdown reference
-│   ├── DOMAIN_MODEL.md                domain ownership and product/data model companion
-│   └── architecture/                 retained point-in-time DOCX reports
+│   └── ARCHITECTURE.md               overall architecture reference
 ├── .agents/skills/                   project-local development skills
 ├── frontend/
 │   ├── src/                          shared React application
@@ -376,7 +374,7 @@ autofill does not depend on React change events. Native required-field validatio
 submissions; submit buttons disable only while a request is pending. Password fields expose an
 inline eye control, report Caps Lock, and preserve entered values across visibility and error
 rerenders; passwords are never trimmed. Reload restores a structurally valid, unexpired cached
-session without extending its server expiry. Router state and the removed `quarry.workspace.email` storage key cannot authenticate a user. See [authentication](authentication.md).
+session without extending its server expiry. Router state and the removed `quarry.workspace.email` storage key cannot authenticate a user. See [authentication](#12-security-and-trust-boundaries).
 
 ### 5.3 Layer responsibilities
 
@@ -408,7 +406,7 @@ global state or query-cache library.
   usable in memory. Logout, expiry, and protected-request 401s clear the cache. Storage events
   synchronize tabs and cancel prior-session requests. Cached fields never establish server
   authorization; the bearer token and ownership checks remain authoritative. The token is readable
-  by origin JavaScript, as detailed in [authentication](authentication.md).
+  by origin JavaScript, as detailed in [authentication](#12-security-and-trust-boundaries).
 - `UserProvider` owns verified identity/session state for the product tree; `WorkspaceProvider`
   owns deal-resource state for `/hub/*` and reads the verified profile through its session hook.
   Its `loadDeal` operation captures the deal’s local revocation revision before each API request;
@@ -925,7 +923,7 @@ limit inside the mutation transaction and returns HTTP 409 for a second team, in
 name. Existing records are preserved; legacy deals with multiple teams remain visible and manageable
 but cannot add more. The paginated team API and schema are unchanged.
 
-Interface motion follows [the maintained motion guide](interface-motion.md). Shared Radix menus,
+Shared Radix menus,
 popovers, select popups, and tooltips use 180 ms entrances and 120 ms exits; shared dialog surfaces
 use 260/160 ms. Existing primitives retain presence/unmounting and focus ownership. Pointer-driven
 Deal Room section and Assistant sidebar-view changes use a cancellable 180 ms native content
@@ -1146,10 +1144,8 @@ method allowlist.
 | POST | `/deals/{deal_id}/data-room/preview` | Parse/convert a selected relative document | Canonical containment; PDF/DOCX/XLSX/PPTX |
 
 Deal aggregates include actor role/capabilities, `createdByUserId` and `accessRevision`. Local
-paths are redacted for everyone except the current owner who is also the creator. The membership,
-team, transfer, activity and per-deal search endpoints are listed in
-[shared deal projects](shared-deal-projects.md#api-and-clients); both API mounts enforce the same
-role/archive policy and repeat write checks transactionally. Personal notebooks/chats/company
+paths are redacted for everyone except the current owner who is also the creator. Membership, team, transfer, activity and per-deal search endpoints enforce the same
+role/archive policy on both API mounts and repeat write checks transactionally. Personal notebooks/chats/company
 directories remain private. Member creation requires an existing registered email in the `email`
 request field, trims and ASCII-lowercases it, and resolves the matching user in PostgreSQL.
 Username-based member creation is rejected; clients must send `email` instead of the previous
@@ -1197,7 +1193,7 @@ The two document-processing routes raise Axum's body limit to 50 MB plus 1 MB mu
 Synchronous document jobs remain request-owned. Maintenance marks expired attempts and unclaimed
 synchronous jobs older than ten minutes failed, fences their tokens and releases active queue
 capacity. Accepted inputs/checkpoints remain retryable for 24 hours; live leases and background
-recovery jobs are preserved. See [document storage](document-storage.md) for the recovery policy.
+recovery jobs are preserved. See [document storage](#93-atomic-document-publication-and-durable-recovery) for the recovery policy.
 The PPTX template-import route separately raises its scoped body limit to 26 MB for one file capped
 at 25 MB. The presentation-export route raises its scoped JSON body limit to 50 MB. Other multipart routes contain service-level 50 MB checks but currently encounter
 Axum's default 2 MB body limit first; this mismatch remains a known contract gap.
@@ -1397,7 +1393,7 @@ asset responses retain image rendering but apply a CSP sandbox without permissio
 and network resources, and allow only inline
 styles and embedded data images; direct navigation cannot grant an SVG the API's origin.
 
-PostgreSQL is canonical and the only template store; see [PostgreSQL storage](postgresql-storage.md).
+PostgreSQL is canonical and the only template store; see [PostgreSQL storage](#91-shared-postgresql-schema-version-6).
 Templates share the product `PostgresClient` pool and selected database. `app/schema.sql` owns the
 fresh final schema; `app/migrations.rs` initializes or validates PostgreSQL schema version 6 with
 checksums and catalog fingerprints. There is no data migration or startup reset. Unknown or damaged
@@ -1417,7 +1413,7 @@ queries apply owner/profile predicates before any result leaves the database.
 Schema 6 requires `templates.owner_user_id` and removes the `apps` registry and
 `app_templates` memberships. Existing schema-5 databases fail intact at startup; use a fresh
 database or the explicit guarded MVP reset after draining the writer. No ownership is inferred
-and no catalog is imported. See [template ownership and rollout](template-ownership.md).
+and no catalog is imported.
 Deleting an owned template physically removes its canonical row and cascades its artifacts
 in the same transaction. Previously created standalone template files remain untouched.
 
@@ -1590,8 +1586,8 @@ guarded MVP reset for older schema-4 installations; startup refuses them intact 
 There is no ANN index, semantic sidebar integration or editor-offset mapping. The existing sidebar
 metadata filter and explicit-save edit buffers remain unchanged. Pending jobs no longer assign a
 canonical ID to unsaved drafts. SSE names/stages remain compatible; `sqliteCommitted` becomes true
-only after the complete save transaction commits. See [notebook API and recovery](notebook-api.md)
-for payloads, bounds, attempts, failure semantics and schema-4 rollout.
+only after the complete save transaction commits. Detailed payloads and lifecycle bounds live in
+the notebook handlers, job repository and tests.
 
 ### 7.8 Permanent deal deletion
 
@@ -1602,7 +1598,6 @@ and cascades canonical files, versions, chunks, inputs and jobs in SQL. It verif
 completion and retains lifecycle reservations so deleted IDs cannot be reused. Historical phase
 strings remain compatible; current cleanup uses `sqlite`, `verifying`, `completed` without remote
 document fencing/purge. Data in retired, untouched graph stores is outside the SQL receipt's erasure claim.
-See [permanent deletion](deal-permanent-deletion.md).
 
 PostgreSQL mutations coordinate affected resources with row locks, constraints, revision checks
 and worker fences on one pooled connection per transaction. There is no schema-wide runtime
@@ -1617,8 +1612,6 @@ The page owns the dialog so acceptance can remove the row without losing cleanup
 The dialog distinguishes acceptance from completion, supports status-check retries without another
 DELETE, and reports blocked cleanup with an operation reference. Closing after acceptance stops
 local polling while durable work continues; cancelling before submission sends no request.
-See [deletion contracts, rollout and recovery](deal-permanent-deletion.md)
-for ownership, batching, retention limits and backup/rollback constraints.
 
 ## 8. Backend architecture
 
@@ -1708,8 +1701,7 @@ checks bearer/header/session/path policy, while handler-owned checks cover body-
 Checks needing loaded or changing state remain at their point of use, including canonical file
 membership, atomic write permissions, stored-thread scope, current-result filtering, filesystem
 containment, and background-job/stream revocation. An early check does not replace those guards.
-See [backend boundary checks](backend-boundary-checks.md) for the audit and verification scope.
-Its placement decision and review checklist apply to every new or changed backend check.
+For every new or changed backend check, identify its inputs and earliest safe execution point.
 Changes explain the state/lifecycle reason for a later guard and use behavioral tests to prove
 early rejection; the architecture gate alone does not establish execution order.
 
@@ -1811,9 +1803,10 @@ repositories map the resulting client error to their storage error at the reposi
 - Mutations use READ COMMITTED with resource row locks, conditional revisions and constraints.
   Independent deals can commit concurrently; no schema-wide runtime transaction lock remains.
   Authorization, revisions, activity, file claims, leases and deletion checkpoints share the same
-  connection and transaction. Document admissions alone lock the `document_job_admission` row in
-  `app_metadata` while checking global/per-actor queue capacity and idempotency. This short lock
-  does not serialize document publication or other domain writes.
+  connection and transaction. Document admissions and pruning share the `document_job_admission`
+  row lock in `app_metadata`, acquired before job/deal locks and held through commit. This keeps
+  retry/replay decisions atomic with retention cleanup and preserves queue capacity checks.
+  It does not serialize document publication or other domain writes.
 - Aggregate reads use REPEATABLE READ, READ ONLY on one pooled connection; the wrapper rejects
   mutation attempts. Both single-query and aggregate reads use the ordinary pool without writer
   session pings, ownership/generation checks or explicit row locks, including at snapshot commit.
@@ -1864,15 +1857,20 @@ This is a coordinated API compatibility change across Axum, web and desktop, ret
 deal codes are rejected with a sanitized HTTP 400; independent chat/job statuses are unchanged.
 Use a fresh PostgreSQL database; leave old SQLite data and retired graph stores alone.
 Load matching clients, sign up again and recreate data. No status conversion or automatic downgrade is provided. See
-[fresh storage and recovery](postgresql-storage.md).
+[fresh storage and recovery](#91-shared-postgresql-schema-version-6).
 
 ### 9.1 Shared PostgreSQL schema version 6
 
 The pinned pgvector 0.4.2 Rust adapter uses SQLx 0.8.6 and an explicitly provisioned
 `quarry_extensions.vector` 0.8.6 server extension. Types/operators are qualified and vectors are
 validated before/after conversion. Document-owned repositories use the shared typed SQL builder,
-including bounded multi-row INSERTs on a retained transaction. See [document storage](document-storage.md)
+including bounded multi-row INSERTs on a retained transaction. See [document storage](#93-atomic-document-publication-and-durable-recovery)
 for profile, readiness, queue, rollback, search and deletion contracts.
+
+Provision the required extension explicitly with `psql -d Quarry -f backend/tools/provision-pgvector.sql`
+and, for tests, `psql -d Quarry_test -f backend/tools/provision-pgvector.sql` from the repository root.
+Use the migration role against each existing selected database. Startup and tests validate the
+extension; they never install or drop it.
 
 PostgreSQL enforces foreign keys and parameterized queries through the shared asynchronous pool. The
 schema currently contains:
@@ -1962,7 +1960,7 @@ explicit reset. Unknown layouts fail without
 deletion. The explicit `reset_postgres --confirm-reset` utility implements the user-authorized MVP
 rebuild: it refuses unrelated objects and active writers, then drops/recreates recognized product
 objects atomically. It has no old-data backfill and never runs at ordinary startup. Old stores
-remain outside its scope. See [reset and recovery](postgresql-storage.md).
+remain outside its scope.
 
 As of 2026-11-15, the MVP schema policy in [the agent guide](../AGENTS.md#persistence-and-indexing)
 allows requested PostgreSQL schema changes to drop/recreate product tables and discard their MVP
@@ -1972,7 +1970,7 @@ explicit operation; normal startup never resets data, and unrelated stores remai
 
 Aggregate reads retain one consistent snapshot; related batches run sequentially on its connection
 without N+1 child reads or multiplying parties by scopes. Mutation authorization, activity and
-all child rows remain atomic. See [PostgreSQL setup, concurrency and recovery](postgresql-storage.md).
+all child rows remain atomic.
 
 ### Resource revisions and canonical coordination
 
@@ -2029,7 +2027,7 @@ Search uses profile-scoped exact cosine and GIN-indexed English/technical lexica
 Both hybrid branches share a read-only snapshot per deal, followed by bounded final authorization.
 No ANN index is enabled. Notebooks use SQL search sets and templates use typed SQL vector pairs.
 Their dimension conflicts still require an explicitly scoped operational procedure; ordinary
-startup never clears stores or recreates indexes. See [document storage](document-storage.md).
+startup never clears stores or recreates indexes. See [document storage](#93-atomic-document-publication-and-durable-recovery).
 
 ### 9.3 Atomic document publication and durable recovery
 
@@ -2045,8 +2043,8 @@ reconciles uncertain acknowledgments and survives restarts without repeating com
 work. Explicit async retries promote queued or processing synchronous jobs to background recovery
 without replacing a live attempt's token or lease; processing work is reclaimed only after expiry.
 Status polling reads metadata/results without loading accepted input bytes or image checkpoints.
-The historical `sqliteCommitted` field means this complete PostgreSQL commit. See the
-[document storage and recovery contract](document-storage.md) for limits and retry policy.
+The historical `sqliteCommitted` field means this complete PostgreSQL commit. Admission and
+pruning share the queue lock, so a retry cannot succeed with a concurrently deleted job ID.
 
 ### 9.4 Ephemeral state
 
@@ -2135,7 +2133,7 @@ The worker parses/describes/embeds outside SQL locks and checkpoints accepted im
 embedding. CPU-heavy persistence preparation runs on the blocking pool. One short retained SQL
 transaction authorizes current deal/file/attempt state and publishes the entire aggregate plus
 activity/result. SSE sends durable processing/completed/skipped/failed snapshots and checks access.
-See [document storage](document-storage.md) for database-clock leases, retention and partial failure.
+See [document storage](#93-atomic-document-publication-and-durable-recovery) for database-clock leases, retention and partial failure.
 
 ### 10.3 Stored preview
 
@@ -2166,7 +2164,7 @@ repeatable-read read-only transaction per deal, then deterministic per-deal RRF 
 A final bounded canonical membership/current-result check can shorten responses without refill.
 Both branches must succeed. Explicit client keyword fallback, source badges and page targets remain.
 Legacy vector distance is pgvector cosine distance divided by two. See
-[hybrid search](hybrid-document-search.md) and [document storage](document-storage.md).
+[hybrid search](#104-search) and [document storage](#93-atomic-document-publication-and-durable-recovery).
 
 ### 10.5 Assistant chat
 
@@ -2269,8 +2267,7 @@ metadata, rejecting collisions. When classification is enabled, API assembly res
 classification and embedding jobs through the shared bounded worker.
 
 Both `./quarry web` and `./quarry desktop` use embedded Rust templates and the existing
-`QUARRY_DATABASE_URL` selection. Old standalone database files remain untouched. See the
-[storage/cutover decision](slide-templates-migration.md) for storage history.
+`QUARRY_DATABASE_URL` selection. Old standalone database files remain untouched.
 
 ### 11.4 Optional OpenAI capability group
 
@@ -2413,8 +2410,7 @@ All fields are required if any one is present:
   parsing: 1536 for `text-embedding-3-small` and 3072 for `text-embedding-3-large`.
   A model/dimension change requires compatible document/notebook SQL schemas and exact profiles;
   changing configuration cannot convert existing vectors.
-  The historical local 3072-dimensional trial and its authorized historical document reset are recorded in
-  [Hybrid document search](hybrid-document-search.md). Repository defaults remain small/1536.
+  Repository defaults remain small/1536.
 - The isolated SharePoint client accepts `AZUREAD_*` values directly, but `AppConfig` does not
   parse or wire them into the product application.
 - Data-room environment roots are not always a fallback: if a deal metadata row exists with a
@@ -2768,7 +2764,7 @@ current-state reference.
 | Tauri native capability | platform contract, desktop runtime, Rust command, security/CSP/capabilities | frontend desktop typecheck/boundary, Tauri fmt/Clippy/tests |
 | Backend handler | route, extractor, error mapping, service call | focused route test, backend fmt/Clippy/tests |
 | Domain service/repository | domain facade, constructor, bootstrap, architecture tests, failure mapping | focused unit tests and full backend gates |
-| PostgreSQL schema | `app/migrations`, owning domain store/repository, state tests, recovery documentation | disposable database tests; never real local data |
+| PostgreSQL schema | `app/migrations`, owning domain store/repository, state tests, this architecture | disposable database tests; never real local data |
 | Document storage/search | document repositories, schema/profile/readiness and typed SQL mechanisms | rollback/snapshot/attempt/auth tests and relevance/load evidence |
 | Config | parser/default/example/bootstrap | config tests, secret redaction, startup plan with disposable config |
 | Styling/theme | semantic tokens, light/dark, reduced motion, affected primitives | typecheck/tests plus visual/keyboard inspection |

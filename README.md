@@ -87,6 +87,5 @@ AI output still requires human review.
 For dependencies, local setup, configuration, development commands, builds, testing, and
 troubleshooting, read [Getting Started](Getting%20Started.md).
 
-For deeper technical context, see the [architecture](docs/ARCHITECTURE.md),
-[domain model](docs/DOMAIN_MODEL.md), [PostgreSQL storage and recovery](docs/postgresql-storage.md),
-and [contributor guidance](AGENTS.md).
+For technical context, see the overall [architecture](docs/ARCHITECTURE.md) and
+[contributor guidance](AGENTS.md). Detailed behavior is defined by the code and tests.
