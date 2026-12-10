@@ -13,6 +13,8 @@ struct Category {
     boundary: &'static str,
 }
 
+// revisit this later
+
 const CATEGORIES: &[Category] = &[
     Category { id: "product_architecture", label: "Product Architecture", boundary: "Product design and composition: components, runtime/deployment patterns, technical dependencies, interfaces and system context. Employee IT is corporate IT; hosting capacity is product infrastructure." },
     Category { id: "product_infrastructure", label: "Product Infrastructure", boundary: "Product hosting/runtime environments, capacity, performance, availability, resilience and scalability. Excludes internal corporate infrastructure and enterprise continuity planning." },
