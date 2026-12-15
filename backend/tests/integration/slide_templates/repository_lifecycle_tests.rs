@@ -111,6 +111,68 @@ async fn embed(repository: &PostgresTemplateRepository, subject: &[f64], capabil
 }
 
 #[tokio::test]
+async fn concurrent_first_embeddings_share_a_profile_without_failing_publication() {
+    let repository =
+        crate::slide_template_test_support::repository(std::path::Path::new(":memory:"))
+            .await
+            .unwrap();
+    // Each round races publication of a previously unseen profile on four connections.
+    for round in 0..8 {
+        for index in 0..4 {
+            let id = format!("profile-race-{round}-{index}");
+            repository
+                .insert_with_pending_classification(&insert(&id), &pending("v1"))
+                .await
+                .unwrap();
+            classify(&repository, &id, "v1").await;
+        }
+        let mut jobs = Vec::new();
+        for _ in 0..4 {
+            jobs.push(
+                repository
+                    .claim_next_slide_embedding(LEASE)
+                    .await
+                    .unwrap()
+                    .unwrap(),
+            );
+        }
+        let barrier = tokio::sync::Barrier::new(jobs.len());
+        let publications = jobs.iter().map(|job| {
+            let repository = &repository;
+            let barrier = &barrier;
+            async move {
+                let prepared = PreparedSlideEmbeddings::new(
+                    TemplateEmbeddingProfile::new(format!("concurrent-embedder-{round}"), 2),
+                    job.subject_fingerprint.clone(),
+                    &[1.0, 0.5],
+                    job.capability_fingerprint.clone(),
+                    &[0.5, 1.0],
+                )
+                .unwrap();
+                barrier.wait().await;
+                repository
+                    .complete_slide_embedding(&job.claim, &prepared)
+                    .await
+            }
+        });
+        for result in futures_util::future::join_all(publications).await {
+            result.expect("concurrent publications must share the same embedding profile");
+        }
+        for job in jobs {
+            let state = repository
+                .find_slide_classification(&job.claim.template_id)
+                .await
+                .unwrap()
+                .unwrap();
+            assert_eq!(state.embedding_status, "ready");
+            assert_eq!(state.embedding_attempt_count, 1);
+            assert_eq!(state.subject_vector.unwrap(), [1.0, 0.5]);
+            assert_eq!(state.capability_vector.unwrap(), [0.5, 1.0]);
+        }
+    }
+}
+
+#[tokio::test]
 async fn manual_retry_is_atomic_user_scoped_and_survives_reopen() {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("retry.sqlite");

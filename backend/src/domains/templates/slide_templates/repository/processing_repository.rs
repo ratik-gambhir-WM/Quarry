@@ -514,7 +514,9 @@ impl TemplateProcessingRepository for PostgresTemplateRepository {
                                 "preparation_version",
                                 TemplateEmbeddingProfile::PREPARATION_VERSION,
                             )
-                            .on_conflict_do_nothing(["profile_id"])
+                            // Both the primary key and (profile_id, dimensions) are unique.
+                            // Concurrent first publications must tolerate either conflict.
+                            .on_conflict_do_nothing(std::iter::empty::<&str>())
                             .build(),
                     )
                     .await?;
