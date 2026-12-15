@@ -1461,6 +1461,8 @@ the embedding stage, with the token/`processing`/unexpired-lease fence as the fi
 update. Embedding prepares and validates both roles outside SQL (`PreparedSlideEmbeddings`); one
 transaction upserts the profile, replaces the pair and publishes readiness under the same fence, so a
 missing role, profile/dimension mismatch, stale fingerprint or lost lease rolls back the whole pair.
+Profile insertion handles both unique constraints, so concurrent first publications of the same
+profile reuse one row without a uniqueness failure or an unnecessary stage retry.
 Failure recording matches the token, so an expired attempt cannot fail or overwrite a reclaimed
 successor with identical input. Classification and embedding stages update only their own columns.
 A failed embedding preserves completed classification artifacts. Each stage has up to three attempts, a 150-second operation timeout, 30-second lease
