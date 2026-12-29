@@ -316,6 +316,12 @@ describe("DealRoomPage", () => {
     expect(
       screen.getByRole("heading", { name: "Activity Calendar" }),
     ).not.toBeNull();
+    const meetings = screen.getByRole("region", { name: "Key deal meetings" });
+    expect(within(meetings).getByRole("columnheader", { name: "Meeting name" })).toBeTruthy();
+    expect(within(meetings).getByRole("columnheader", { name: "Date" })).toBeTruthy();
+    expect(within(meetings).getByRole("columnheader", { name: "Transcript" })).toBeTruthy();
+    await user.click(within(meetings).getByRole("button", { name: "Connect Granola" }));
+    expect(within(meetings).getByText("Granola is not connected")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Log Activity" }));
     await user.type(
       screen.getByLabelText("Activity Title"),
@@ -331,6 +337,7 @@ describe("DealRoomPage", () => {
       within(dialog).getByRole("button", { name: "Log Activity" }),
     );
     expect(screen.queryByRole("dialog", { name: "New Activity" })).toBeNull();
+    expect(within(meetings).getByRole("rowheader", { name: "Site walkthrough" })).toBeTruthy();
     await user.click(screen.getByRole("tab", { name: "Overview" }));
     expect(
       screen.queryByRole("heading", { name: "Activity Calendar" }),

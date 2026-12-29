@@ -349,7 +349,9 @@ search indexing; it includes an explicit JavaScript-required message for script-
 The Home-to-Assistant draft travels in router state, initializes the scoped runtime once, and never
 starts a model request until the user sends it. Suggestions fill the Home draft and focus it.
 The saved-work samples expose no file-opening or deal-filter actions because they are not backed
-by those integrations. The profile menu uses the shared Radix dropdown primitive for keyboard
+by those integrations. The profile menu opens above the sidebar identity with a verified name
+and initials avatar, Settings navigation, a Feedback submenu marked coming soon, and session
+logout with pending feedback. Feedback does not submit data. It uses the shared Radix dropdown primitive for keyboard
 navigation, outside dismissal, Escape, positioning, and trigger focus restoration, including when
 the sidebar is collapsed. Shared auth fields and their email-domain composite use consistent
 48-pixel controls; workspace panels generally use a flat surface, and cards are static unless explicitly
@@ -513,7 +515,12 @@ global state or query-cache library.
   and atomic write remain in force. HTML is the only addition to the native text-export MIME allowlist.
   Pending exports block duplicate submissions; cancellation, errors/retry, and completion are announced.
   Export filenames are redacted in the activity log. PDF/DOCX exporters are not installed.
-- `AccountPage` reads the verified `UserProvider` profile and owns only its sign-out busy state.
+- `AccountPage` reads the verified `UserProvider` profile and presents embedded Profile, Integrations,
+  and AI writing style tabs within the workspace surface. Profile retains session sign-out.
+  Krisp and Granola cards use locally bundled official brand icons while retaining Quarry card
+  surfaces and typography. They remain disconnected with no-op Connect controls; no integration requests
+  are made. Tone, response length, and custom instructions are route-local preview state, retained
+  across tab switches but discarded on leaving the page; they do not configure AI or persist preferences.
   Profile-menu navigation commits `/hub/account` immediately; it does not fetch a public profile
   from a router-supplied email. The account view does not support profile editing.
 - `useWorkspaceDeals` has explicit loading, success, and error states. Its default `api` mode maps
@@ -683,7 +690,10 @@ global state or query-cache library.
   purple for ownership transfers, and blue for other history; action labels retain the meaning
   independently of color. It retains the API’s oldest-first cursor order; loading, empty, retry,
   and paginated states remain owned by the existing request resource. Site Visits follows it and restores the
-  existing editable calendar, timeline, and tasks beneath the persistent tab header; demo Deal
+  existing editable calendar and tasks beneath the persistent tab header. Its Key deal meetings
+  section lists calendar entries categorized as Key Meeting / Call with their names, dates, and
+  transcript availability. Granola is disconnected; Connect Granola is a no-op placeholder and
+  no transcript fetching or integration flow is implemented. Demo Deal
   Activity retains its fixture timeline. Site Visits calendar edits remain session-only and do not
   create persisted activity events or durable visit records. Enabled tabs use the `section` query parameter, with Overview
   as the default; tab navigation preserves router state and supports refresh, Back, and Forward.
@@ -787,7 +797,7 @@ operational failures.
 | Global Vault | File/folder staging UI | Summary behavior is placeholder |
 | Initiative Vault | Page-embedded ReUI library table without an outer card, with an explicit Sample data label, category counts, local text search, project filtering, result counts, and filter reset; project, practice area, and creator metadata are separate, with unavailable values shown as a dash | Data remains fixture-derived; filters are page-local and do not query the API. Empty categories show no matches; file opening, favorites, and category-specific creation are not implemented |
 | Logs | View/export/clear bounded activity log | Session-local only |
-| Account/profile | Shows the verified provider-owned profile and signs out the current session | No profile editing or recovery; theme picker remains unavailable |
+| Account/profile | Embedded settings with Profile, Integrations (Krisp and Granola), and AI writing style tabs; verified provider-owned profile and session sign-out | Integrations are disconnected UI previews; writing preferences are page-local and do not affect AI; no profile editing or recovery; theme picker remains unavailable |
 
 ### 5.6 UI and styling system
 
