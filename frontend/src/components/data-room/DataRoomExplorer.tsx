@@ -97,7 +97,7 @@ export function DataRoomExplorer({
           </TabsList>
         }
       >
-        {({ collapsed }) => collapsed ? null : (
+        {() => (
           <>
             <TabsContent value="deal-room" forceMount hidden={sidebarView !== "deal-room"}>
               <DealRoomSidebarNavigation
@@ -152,29 +152,35 @@ export function DataRoomExplorer({
                         </span>
                       </AccordionTrigger>
                       <AccordionContent className="space-y-0.5 pb-1 pl-5">
-                        {files.map((node) => (
-                          <Button
-                            aria-current={
-                              node.relativePath && node.relativePath === selectedFilePath
-                                ? "true"
-                                : undefined
-                            }
-                            className="h-auto min-h-8 w-full items-start justify-start gap-2 whitespace-normal py-1.5 text-left text-[13px] font-normal text-sidebar-text aria-current:bg-sidebar-selected aria-current:text-sidebar-active"
-                            key={node.id}
-                            onClick={() => onSelectFile(node)}
-                            title={node.name}
-                            variant="ghost"
-                          >
-                            <Icon
-                              aria-hidden="true"
-                              className="mt-0.5 size-4 shrink-0 text-icon-knowledge"
-                              name={node.kind === "pdf" ? "pdf" : node.kind === "sheet" ? "sheet" : "doc"}
-                            />
-                            <span className="min-w-0 break-words [overflow-wrap:anywhere]">
-                              {node.name}
-                            </span>
-                          </Button>
-                        ))}
+                        {files.map((node) => {
+                          const location = node.storedFileId
+                            ? "Saved documents"
+                            : `Local · ${node.relativePath ?? node.name}`;
+                          return (
+                            <Button
+                              aria-description={location}
+                              aria-current={
+                                node.relativePath && node.relativePath === selectedFilePath
+                                  ? "true"
+                                  : undefined
+                              }
+                              className="h-auto min-h-8 w-full items-start justify-start gap-2 whitespace-normal py-1.5 text-left text-[13px] font-normal text-sidebar-text aria-current:bg-sidebar-selected aria-current:text-sidebar-active"
+                              key={node.id}
+                              onClick={() => onSelectFile(node)}
+                              title={`${node.name} — ${location}`}
+                              variant="ghost"
+                            >
+                              <Icon
+                                aria-hidden="true"
+                                className="mt-0.5 size-4 shrink-0 text-icon-knowledge"
+                                name={node.kind === "pdf" ? "pdf" : node.kind === "sheet" ? "sheet" : "doc"}
+                              />
+                              <span className="min-w-0 break-words [overflow-wrap:anywhere]">
+                                {node.name}
+                              </span>
+                            </Button>
+                          );
+                        })}
                       </AccordionContent>
                     </AccordionItem>
                   ))}

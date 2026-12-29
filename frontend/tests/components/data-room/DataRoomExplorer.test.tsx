@@ -5,7 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DataRoomExplorer } from "@/components/data-room/DataRoomExplorer";
-import { buildStoredDocumentNodes } from "@/data/dataRoom";
+import { buildStoredDocumentNodes, type DataRoomTreeNode } from "@/data/dataRoom";
 
 afterEach(cleanup);
 
@@ -15,6 +15,55 @@ function CurrentLocation() {
 }
 
 describe("DataRoomExplorer", () => {
+  it("distinguishes same-name local files by source and path and selects their original identities", async () => {
+    const user = userEvent.setup();
+    const onSelectFile = vi.fn();
+    const localFiles: DataRoomTreeNode[] = ["Finance", "Legal"].map((folder) => ({
+      id: folder,
+      kind: "folder",
+      name: folder,
+      children: [{ id: `${folder}/report.pdf`, kind: "pdf", name: "report.pdf", relativePath: `${folder}/report.pdf` }],
+    }));
+    const storedFiles = buildStoredDocumentNodes([{ displayName: "report.pdf", fileId: "report" }]);
+    render(
+      <MemoryRouter>
+        <DataRoomExplorer dealId="project-alpha" dealName="Project Alpha" nodes={[...storedFiles, ...localFiles]} onSelectFile={onSelectFile} onShowFiles={vi.fn()} />
+      </MemoryRouter>,
+    );
+    await user.click(screen.getByRole("button", { name: "Uncategorized" }));
+    for (const [index, folder] of ["Finance", "Legal"].entries()) {
+      const file = screen.getByRole("button", { name: "report.pdf", description: new RegExp(`Local · ${folder}/report\\.pdf`) });
+      expect(file.getAttribute("aria-description")).toBe(`Local · ${folder}/report.pdf`);
+      expect(file.getAttribute("title")).toContain(`${folder}/report.pdf`);
+      await user.click(file);
+      expect(onSelectFile).toHaveBeenLastCalledWith(localFiles[index].children?.[0]);
+    }
+    const storedFile = screen.getByRole("button", { name: "report.pdf", description: /Saved documents/ });
+    expect(storedFile.getAttribute("title")).not.toContain("stored-document:");
+    await user.click(storedFile);
+    expect(onSelectFile).toHaveBeenLastCalledWith(storedFiles[0].children?.[0]);
+  });
+
+  it("retains category expansion and selection after collapsing and expanding the sidebar", async () => {
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter>
+        <DataRoomExplorer dealId="project-alpha" dealName="Project Alpha" nodes={buildStoredDocumentNodes([{ displayName: "notes.pdf", fileId: "notes" }])} selectedFilePath="stored-document:notes" onSelectFile={vi.fn()} onShowFiles={vi.fn()} />
+      </MemoryRouter>,
+    );
+    await user.click(screen.getByRole("button", { name: "Uncategorized" }));
+    const file = screen.getByRole("button", { name: "notes.pdf" });
+    await user.click(screen.getByRole("button", { name: "Collapse sidebar" }));
+    expect(screen.queryByRole("button", { name: "notes.pdf" })).toBeNull();
+    const expand = screen.getByRole("button", { name: "Expand sidebar" });
+    expand.focus();
+    await user.keyboard("{Enter}");
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Collapse sidebar" }));
+    expect(screen.getByRole("button", { name: "Uncategorized" }).getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByRole("button", { name: "notes.pdf" })).toBe(file);
+    expect(file.getAttribute("aria-current")).toBe("true");
+  });
+
   it("groups files by category, expands independently, and selects original file identities", async () => {
     const onSelectFile = vi.fn();
     const onShowFiles = vi.fn();

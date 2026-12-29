@@ -442,6 +442,9 @@ global state or query-cache library.
   Entering Data Room replaces the Deal Room sidebar with its category file explorer and keeps
   the existing inset file-review table as the landing view. Expandable folders use the table's
   primary classification labels, with Uncategorized for files without a recognized category.
+  File tooltips and accessible descriptions retain source context and local relative paths so
+  same-name files remain distinguishable. Category folders stay mounted while the sidebar is
+  collapsed, preserving their expansion state when reopened.
   Selecting a file opens the existing document viewer; All files returns to the table without
   closing document tabs. Closing the last tab keeps the explorer. Its header has connected, text-only
   Deal Room and Data Room tabs with a sliding active indicator, centered between equal-width Home
