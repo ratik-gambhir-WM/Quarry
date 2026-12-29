@@ -25,6 +25,7 @@ import { Icon } from "../ui/Icon";
 import { ActivityTimelineCard } from "./ActivityTimelineCard";
 
 type DealTimelineViewProps = {
+  activityPanel?: ReactNode;
   title?: string;
   deal: DealRoomData;
   events: DealTimelineItem[];
@@ -91,6 +92,7 @@ const categoryStyles: Record<
 const calendarWeeks = createCalendarWeeks("2026-09-28", 5);
 
 export function DealTimelineView({
+  activityPanel,
   title = "Deal Activity",
   deal,
   events,
@@ -263,10 +265,12 @@ export function DealTimelineView({
             </div>
           </section>
 
-          <ActivityTimelineCard
-            className="flex min-h-[480px] flex-col py-10"
-            items={events}
-          />
+          {activityPanel ?? (
+            <ActivityTimelineCard
+              className="flex min-h-[480px] flex-col py-10"
+              items={events}
+            />
+          )}
 
           <TaskKanbanBoard tasks={deal.pendingTasks} />
         </div>

@@ -17,6 +17,7 @@ type SidebarFrameProps = {
   children: ReactNode | ((state: { collapsed: boolean }) => ReactNode);
   email?: string;
   headerContent?: ReactNode;
+  headerStart?: ReactNode;
   headerIdentity?: ReactNode;
   headerBackLabel?: string;
   headerBackTo?: string;
@@ -33,6 +34,7 @@ export function SidebarFrame({
   children,
   email,
   headerContent,
+  headerStart,
   headerIdentity,
   headerBackLabel = "Back to home page",
   headerBackTo = "/hub",
@@ -66,6 +68,7 @@ export function SidebarFrame({
               : `flex shrink-0 items-center gap-2 pt-4 ${collapsed ? "px-2" : "px-4"}`
           }
         >
+          {!collapsed ? headerStart : null}
           {headerContent ? (
             collapsed ? null : (
               <div className="min-w-0 flex-1">{headerContent}</div>

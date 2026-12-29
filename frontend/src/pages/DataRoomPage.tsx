@@ -2,7 +2,6 @@ import { useState } from "react";
 import { ConnectSharePointModal } from "../components/data-room/ConnectSharePointModal";
 import { DataRoomWorkspace } from "../components/data-room/DataRoomWorkspace";
 import { UploadFilesModal } from "../components/data-room/UploadFilesModal";
-import { getDealRoomPath } from "../data/workspace";
 import { useDataRoomContents } from "../hooks/useDataRoomContents";
 import { useDealRoom } from "./DealRoomPage";
 
@@ -27,7 +26,6 @@ export function DataRoomPage() {
         contents={contents}
         dealId={deal.room.id}
         dealName={deal.room.name}
-        dealRoomPath={getDealRoomPath(deal.room.id)}
         email={email}
         key={deal.room.id}
         navigationState={navigationState}

@@ -298,3 +298,41 @@ it("authenticates document GET-SSE and handles fragmented UTF-8 terminal events"
   expect(onConnectionError).not.toHaveBeenCalled();
   stop();
 });
+
+it.each([
+  ["Ratik", "Gambhir"],
+  ["Anne-Marie", "de la Cruz"],
+  ["Élodie", "D’Angelo"],
+  ["Lee", "Lee"],
+])("keeps %s / %s separate from registration fields through HTTP serialization", async (firstName, lastName) => {
+  for (const enter of [fill, autofill]) {
+    const session = {
+      ...testSession,
+      user: { ...testSession.user, firstName, lastName },
+    };
+    const fetch = vi.fn().mockResolvedValue(new Response(JSON.stringify(session), {
+      status: 201,
+      headers: { "Content-Type": "application/json" },
+    }));
+    vi.stubGlobal("fetch", fetch);
+    register.mockImplementation(httpQuarryApi.register);
+    form(true);
+    expect(screen.getByLabelText("First name").getAttribute("autocomplete")).toBe("given-name");
+    expect(screen.getByLabelText("Last name").getAttribute("autocomplete")).toBe("family-name");
+    enter("Username", "analyst");
+    enter("West Monroe email", "analyst");
+    enter("First name", `  ${firstName}  `);
+    enter("Last name", `  ${lastName}  `);
+    enter("Password", "a sufficiently long password");
+    enter("Confirm password", "a sufficiently long password");
+    fireEvent.click(screen.getByRole("button", { name: "Create account" }));
+    await screen.findByText("Signed in workspace");
+    expect(fetch).toHaveBeenCalledTimes(1);
+    const [url, options] = fetch.mock.calls[0];
+    expect(url).toContain("/api/v1/auth/register");
+    expect(JSON.parse(options.body)).toMatchObject({ firstName, lastName });
+    expect(sessionStore.getSnapshot().session?.user).toMatchObject({ firstName, lastName });
+    cleanup();
+    sessionStore.set(null);
+  }
+});

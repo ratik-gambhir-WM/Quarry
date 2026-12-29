@@ -47,47 +47,6 @@ export function DealRoomWorkspaceSidebar({
       deal.room.id !== activeDeal?.room.id &&
       !isTerminalDealStatus(deal.portfolio.status),
   );
-  const renderLink = (
-    link: (typeof primaryDealRoomLinks | typeof dealArtifactLinks)[number],
-  ) => {
-    if (activeDeal) {
-      const destination =
-        link.key === "deal-room"
-          ? getDealRoomPath(activeDeal.room.id)
-          : link.key === "data-room"
-            ? getDataRoomPath(activeDeal.room.id)
-            : link.key === "analysis"
-              ? getDealAnalysisPath(activeDeal.room.id)
-              : getDeliverablesPath(activeDeal.room.id);
-
-      return (
-        <NavLink
-          aria-label={link.label}
-          className={() =>
-            [
-              "flex items-center gap-3 rounded-lg px-3 py-2 transition",
-              activeSection === link.key
-                ? "bg-sidebar-selected text-sidebar-active"
-                : "text-sidebar-text hover:bg-sidebar-hover hover:text-sidebar-active",
-            ].join(" ")
-          }
-          end={link.key !== "deliverables"}
-          key={link.label}
-          state={navigationState}
-          to={destination}
-        >
-          <SidebarIcon className="h-5 w-5" name={link.icon} />
-          <span className="text-[13px] font-medium leading-5">
-            {link.label}
-          </span>
-        </NavLink>
-      );
-    }
-
-    return (
-      <SidebarStaticItem icon={link.icon} key={link.label} label={link.label} />
-    );
-  };
 
   return (
     <SidebarFrame
@@ -144,11 +103,78 @@ export function DealRoomWorkspaceSidebar({
       sidebarIcon="dashboard"
       sidebarLabel="Deal Room"
     >
-      <nav className="space-y-1">{primaryDealRoomLinks.map(renderLink)}</nav>
+      <DealRoomSidebarNavigation
+        activeDealId={activeDeal?.room.id}
+        activeSection={activeSection}
+        navigationState={navigationState}
+      />
+    </SidebarFrame>
+  );
+}
 
+
+export function DealRoomSidebarNavigation({
+  activeDealId,
+  activeSection,
+  navigationState,
+  disableActiveLink = false,
+}: Pick<DealRoomSidebarProps, "activeDealId" | "activeSection" | "navigationState"> & {
+  disableActiveLink?: boolean;
+}) {
+  const renderLink = (
+    link: (typeof primaryDealRoomLinks | typeof dealArtifactLinks)[number],
+  ) => {
+    if (activeDealId) {
+      const destination =
+        link.key === "deal-room"
+          ? getDealRoomPath(activeDealId)
+          : link.key === "data-room"
+            ? getDataRoomPath(activeDealId)
+            : link.key === "analysis"
+              ? getDealAnalysisPath(activeDealId)
+              : getDeliverablesPath(activeDealId);
+
+      return (
+        <NavLink
+          aria-label={link.label}
+          aria-disabled={disableActiveLink && activeSection === link.key ? true : undefined}
+          onClick={(event) => {
+            if (disableActiveLink && activeSection === link.key) event.preventDefault();
+          }}
+          className={() =>
+            [
+              "flex items-center gap-3 rounded-lg px-3 py-2 transition",
+              activeSection === link.key
+                ? "bg-sidebar-selected text-sidebar-active"
+                : "text-sidebar-text hover:bg-sidebar-hover hover:text-sidebar-active",
+            ].join(" ")
+          }
+          end={link.key !== "deliverables"}
+          key={link.label}
+          state={navigationState}
+          to={destination}
+        >
+          <SidebarIcon className="h-5 w-5" name={link.icon} />
+          <span className="text-[13px] font-medium leading-5">
+            {link.label}
+          </span>
+        </NavLink>
+      );
+    }
+
+    return (
+      <SidebarStaticItem icon={link.icon} key={link.label} label={link.label} />
+    );
+  };
+
+  return (
+    <>
+      <nav aria-label="Deal room navigation" className="space-y-1">
+        {primaryDealRoomLinks.map(renderLink)}
+      </nav>
       <SidebarSection title="Deal Artifacts">
         {dealArtifactLinks.map(renderLink)}
       </SidebarSection>
-    </SidebarFrame>
+    </>
   );
 }

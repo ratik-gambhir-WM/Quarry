@@ -40,26 +40,6 @@ vi.mock("@/pages/DealRoomPage", () => ({
   }),
 }));
 
-vi.mock("@/components/data-room/DataRoomExplorer", () => ({
-  DataRoomExplorer: ({
-    dealRoomPath,
-    onUploadNewFile,
-  }: {
-    dealRoomPath: string;
-    onUploadNewFile: () => void;
-  }) => (
-    <aside>
-      Data room explorer
-      <a href={dealRoomPath}>Back to Deal Room</a>
-      <nav aria-label="Data room tools">
-        <button onClick={onUploadNewFile} type="button">
-          Upload files
-        </button>
-      </nav>
-    </aside>
-  ),
-}));
-
 vi.mock("@/components/data-room/FileReviewTable", () => ({
   FileReviewTable: ({
     onSelectFile,
@@ -222,7 +202,7 @@ describe("DataRoomPage", () => {
     },
   );
 
-  it("renders the selected-document explorer and opens its upload dialog", async () => {
+  it("keeps the category explorer on landing and after closing previews, and opens its upload dialog", async () => {
     const user = userEvent.setup({ skipHover: true });
     render(
       <MemoryRouter initialEntries={["/hub/deals/project-alpha/data-room"]}>
@@ -238,31 +218,41 @@ describe("DataRoomPage", () => {
     expect(document.querySelectorAll(".workspace-main-surface")).toHaveLength(
       1,
     );
-    expect(screen.queryByText("Data room explorer")).toBeNull();
+    expect(screen.getByRole("navigation", { name: "Data room files" })).not.toBeNull();
     expect(
       document.querySelector("[data-workspace-sidebar-replacement]"),
-    ).toBeNull();
+    ).not.toBeNull();
     expect(previewModule.loaded).toBe(false);
-    await user.click(
-      await screen.findByRole("button", { name: "Open test document" }),
-    );
+    await user.click(await screen.findByRole("button", { name: "Uncategorized" }));
+    await user.click(screen.getByRole("button", { name: "test.pdf" }));
 
     expect(
       await screen.findByRole("region", { name: "Selected document preview" }),
     ).not.toBeNull();
     expect(previewModule.loaded).toBe(true);
-    expect(screen.getByText("Data room explorer")).not.toBeNull();
+    expect(screen.getByRole("navigation", { name: "Data room files" })).not.toBeNull();
     expect(
       document.querySelector("[data-workspace-sidebar-replacement]"),
     ).not.toBeNull();
+    await screen.findByRole("button", { name: "Close preview" });
+    const openViewer = screen.getByRole("region", { name: "Selected document preview" });
+    await user.click(screen.getByRole("tab", { name: "Deal Room" }));
+    expect(screen.getByRole("region", { name: "Selected document preview" })).toBe(openViewer);
+    expect(screen.getByRole("link", { name: "Data Room" }).getAttribute("aria-disabled")).toBe("true");
+    expect(screen.getByRole("link", { name: "Analysis" }).getAttribute("href")).toBe("/hub/deals/project-alpha/analysis");
+    await user.click(screen.getByRole("tab", { name: "Data Room" }));
+    expect(screen.getByRole("region", { name: "Selected document preview" })).toBe(openViewer);
     expect(
-      screen
-        .getByRole("link", { name: "Back to Deal Room" })
-        .getAttribute("href"),
-    ).toBe("/hub/deals/project-alpha");
-    expect(
-      screen.getByRole("navigation", { name: "Data room tools" }),
+      screen.getByRole("navigation", { name: "Data room files" }),
     ).not.toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "All files" }));
+    expect(screen.queryByRole("region", { name: "Selected document preview" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Open test document" })).not.toBeNull();
+    expect(screen.getByRole("tab", { name: "test.pdf" })).not.toBeNull();
+    expect(screen.getByRole("button", { name: "Uncategorized" }).getAttribute("aria-expanded")).toBe("true");
+    await user.click(screen.getByRole("button", { name: "test.pdf" }));
+    expect(previewDealDocument).toHaveBeenCalledTimes(1);
 
     await screen.findByRole("button", { name: "Close preview" });
     const viewer = screen.getByRole("region", {
@@ -291,10 +281,10 @@ describe("DataRoomPage", () => {
     await act(async () => refresh.resolve([]));
 
     await user.click(screen.getByRole("button", { name: "Close preview" }));
-    expect(screen.queryByText("Data room explorer")).toBeNull();
+    expect(screen.getByRole("navigation", { name: "Data room files" })).not.toBeNull();
     expect(
       document.querySelector("[data-workspace-sidebar-replacement]"),
-    ).toBeNull();
+    ).not.toBeNull();
   });
   it("opens, switches, and closes browser tabs with only one active viewer", async () => {
     const user = userEvent.setup();
@@ -340,10 +330,10 @@ describe("DataRoomPage", () => {
       document.activeElement,
     );
     await user.click(screen.getByRole("button", { name: "Close test.pdf" }));
-    expect(screen.queryByRole("tablist")).toBeNull();
+    expect(screen.queryByRole("tablist", { name: "Open documents" })).toBeNull();
     expect(
       screen.getByRole("button", { name: "Open test document" }),
     ).not.toBeNull();
-    expect(screen.queryByText("Data room explorer")).toBeNull();
+    expect(screen.getByRole("navigation", { name: "Data room files" })).not.toBeNull();
   });
 });

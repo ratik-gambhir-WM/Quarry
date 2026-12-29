@@ -58,4 +58,17 @@ function TabsContent({
   );
 }
 
-export { Tabs, TabsContent, TabsList, TabsTrigger };
+function TabsIndicator({ className, ...props }: React.ComponentProps<"span">) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        "quarry-tab-indicator pointer-events-none absolute rounded-lg bg-primary-container transition-transform duration-[var(--motion-content)] ease-[var(--ease-out-expo)] motion-reduce:transition-none",
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+export { TabsIndicator, Tabs, TabsContent, TabsList, TabsTrigger };

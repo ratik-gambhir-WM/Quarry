@@ -349,7 +349,9 @@ search indexing; it includes an explicit JavaScript-required message for script-
 The Home-to-Assistant draft travels in router state, initializes the scoped runtime once, and never
 starts a model request until the user sends it. Suggestions fill the Home draft and focus it.
 The saved-work samples expose no file-opening or deal-filter actions because they are not backed
-by those integrations. The profile menu uses the shared Radix dropdown primitive for keyboard
+by those integrations. The profile menu opens above the sidebar identity with a verified name
+and initials avatar, Settings navigation, a Feedback submenu marked coming soon, and session
+logout with pending feedback. Feedback does not submit data. It uses the shared Radix dropdown primitive for keyboard
 navigation, outside dismissal, Escape, positioning, and trigger focus restoration, including when
 the sidebar is collapsed. Shared auth fields and their email-domain composite use consistent
 48-pixel controls; workspace panels generally use a flat surface, and cards are static unless explicitly
@@ -370,8 +372,12 @@ password step, retaining the entered identity and allowing users to go back. The
 animate unless reduced motion is requested. Registration shows a fixed
 `@westmonroe.com` suffix and the backend enforces that exact email domain. Auth fields use native,
 named inputs and read their current values through `FormData` at submission so browser/password-manager
-autofill does not depend on React change events. Native required-field validation blocks empty
-submissions; submit buttons disable only while a request is pending. Password fields expose an
+autofill does not depend on React change events. First and last names remain separate through
+registration, storage, and session responses. Only surrounding whitespace is trimmed; spelling,
+capitalization, accents, apostrophes, hyphens, and compound surnames are preserved. Display names
+join those two fields with a space; no first-name prefix removal or inferred name splitting occurs.
+Native required-field validation blocks empty submissions; submit buttons disable only while a
+request is pending. Password fields expose an
 inline eye control, report Caps Lock, and preserve entered values across visibility and error
 rerenders; passwords are never trimmed. Reload restores a structurally valid, unexpired cached
 session without extending its server expiry. Router state and the removed `quarry.workspace.email` storage key cannot authenticate a user. See [authentication](#12-security-and-trust-boundaries).
@@ -433,10 +439,19 @@ global state or query-cache library.
   Collapsing any shared sidebar reduces its rail from 288px to 48px, leaving only the centered
   expand button. Back/navigation, profile and logo/tool controls are hidden from view and keyboard
   navigation until expanded; the flex layout gives the released width to the main inset surface.
-  An unselected Data Room keeps the Deal Room sidebar and the same inset main surface used
-  by the other deal routes. Opening a document preview replaces that sidebar in the same shell slot
-  with the Data Room file explorer; closing the last document tab restores the Deal Room sidebar, while the
-  explorer's left-arrow back control returns to Deal Home.
+  Entering Data Room replaces the Deal Room sidebar with its category file explorer and keeps
+  the existing inset file-review table as the landing view. Expandable folders use the table's
+  primary classification labels, with Uncategorized for files without a recognized category.
+  File tooltips and accessible descriptions retain source context and local relative paths so
+  same-name files remain distinguishable. Category folders stay mounted while the sidebar is
+  collapsed, preserving their expansion state when reopened.
+  Selecting a file opens the existing document viewer; All files returns to the table without
+  closing document tabs. Closing the last tab keeps the explorer. Its header has connected, text-only
+  Deal Room and Data Room tabs with a sliding active indicator, centered between equal-width Home
+  and collapse controls. Home links to `/hub` and hides with the tabs when collapsed. The tabs switch sidebar views without
+  navigating or unmounting the current table/viewer or category folders. The Deal Room view reuses
+  the normal route navigation, with Data Room marked current and inert; other links navigate to
+  their normal page/sidebar. Keyboard selection and reduced motion use immediate indicator changes.
 - Notebook uses native BlockNote edit buffers plus explicit server saves. Its `NotebookProvider`
   owns search, URL selection and the mobile drawer around `WorkspaceHomeShell`. The sidebar reuses
   `SidebarFrame`, profile/collapse behavior and Back to Deal Hub. The expanded sidebar and mobile
@@ -503,7 +518,12 @@ global state or query-cache library.
   and atomic write remain in force. HTML is the only addition to the native text-export MIME allowlist.
   Pending exports block duplicate submissions; cancellation, errors/retry, and completion are announced.
   Export filenames are redacted in the activity log. PDF/DOCX exporters are not installed.
-- `AccountPage` reads the verified `UserProvider` profile and owns only its sign-out busy state.
+- `AccountPage` reads the verified `UserProvider` profile and presents embedded Profile, Integrations,
+  and AI writing style tabs within the workspace surface. Profile retains session sign-out.
+  Krisp and Granola cards use locally bundled official brand icons while retaining Quarry card
+  surfaces and typography. They remain disconnected with no-op Connect controls; no integration requests
+  are made. Tone, response length, and custom instructions are route-local preview state, retained
+  across tab switches but discarded on leaving the page; they do not configure AI or persist preferences.
   Profile-menu navigation commits `/hub/account` immediately; it does not fetch a public profile
   from a router-supplied email. The account view does not support profile editing.
 - `useWorkspaceDeals` has explicit loading, success, and error states. Its default `api` mode maps
@@ -596,9 +616,9 @@ global state or query-cache library.
   separately emitted PDFium engine runtime is tracked alongside other non-application PDF engine
   assets by the bundle-size check. Neither is requested by an
   unselected Data Room. The viewer no longer exposes a raw-text mode; the raw-text API and
-  session request/cache capability remain available below the UI. The selected-document session also owns the sidebar swap: the
-  Data Room explorer exists while any document tabs are open (including the New tab picker), and the
-  workspace shell suppresses its normal sidebar whenever that structural replacement is mounted.
+  session request/cache capability remain available below the UI. The Data Room route keeps its
+  explorer mounted across the landing table, document tabs, and New tab picker; the workspace
+  shell suppresses its normal sidebar whenever that structural replacement is mounted.
 - `DataRoomWorkspace` owns selected-document search coordination. It registers live current-file,
   file identities/names, page-count, requested-page, boundary, and focus capabilities with the Data
   Room tools registry. The route also registers the stored-file catalog without an open preview;
@@ -673,7 +693,10 @@ global state or query-cache library.
   purple for ownership transfers, and blue for other history; action labels retain the meaning
   independently of color. It retains the API’s oldest-first cursor order; loading, empty, retry,
   and paginated states remain owned by the existing request resource. Site Visits follows it and restores the
-  existing editable calendar, timeline, and tasks beneath the persistent tab header; demo Deal
+  existing editable calendar and tasks beneath the persistent tab header. Its Key deal meetings
+  section lists calendar entries categorized as Key Meeting / Call with their names, dates, and
+  transcript availability. Granola is disconnected; Connect Granola is a no-op placeholder and
+  no transcript fetching or integration flow is implemented. Demo Deal
   Activity retains its fixture timeline. Site Visits calendar edits remain session-only and do not
   create persisted activity events or durable visit records. Enabled tabs use the `section` query parameter, with Overview
   as the default; tab navigation preserves router state and supports refresh, Back, and Forward.
@@ -777,7 +800,7 @@ operational failures.
 | Global Vault | File/folder staging UI | Summary behavior is placeholder |
 | Initiative Vault | Page-embedded ReUI library table without an outer card, with an explicit Sample data label, category counts, local text search, project filtering, result counts, and filter reset; project, practice area, and creator metadata are separate, with unavailable values shown as a dash | Data remains fixture-derived; filters are page-local and do not query the API. Empty categories show no matches; file opening, favorites, and category-specific creation are not implemented |
 | Logs | View/export/clear bounded activity log | Session-local only |
-| Account/profile | Shows the verified provider-owned profile and signs out the current session | No profile editing or recovery; theme picker remains unavailable |
+| Account/profile | Embedded settings with Profile, Integrations (Krisp and Granola), and AI writing style tabs; verified provider-owned profile and session sign-out | Integrations are disconnected UI previews; writing preferences are page-local and do not affect AI; no profile editing or recovery; theme picker remains unavailable |
 
 ### 5.6 UI and styling system
 
@@ -828,10 +851,10 @@ Pointer expansion uses the shared content/chevron motion tokens; keyboard and re
 paths are immediate. Stored-document listings include the current immutable version's `sizeBytes`
 from PostgreSQL; local tree entries include file byte sizes from non-following filesystem metadata.
 Missing sizes display `N/A`. This is additive JSON metadata passed through both API adapters and
-the desktop gateway; routes, authorization and schemas are unchanged. When a selected document replaces the normal
-workspace sidebar with the Data Room explorer, Saved documents has a separate plus button that
-opens the existing file-upload modal without toggling the folder; dismissing it restores focus to
-the plus button. The former four-icon toolbar is removed. Upload uses the ReUI dialog primitives,
+the desktop gateway; routes, authorization and schemas are unchanged. The Data Room explorer
+reuses shared accordion disclosures and folder/file icons. Its separate upload plus button beside
+All files opens the existing file-upload modal without toggling a category; dismissing it restores
+focus to the plus button. The former four-icon toolbar is removed. Upload uses the ReUI dialog primitives,
 including focus trapping and a scrollable body.
 Its compact dropzone and selected-file rows use motion-aware transitions; per-file processing
 retains the activity circle, completion check, selection, and retry behavior. The sidebar's West

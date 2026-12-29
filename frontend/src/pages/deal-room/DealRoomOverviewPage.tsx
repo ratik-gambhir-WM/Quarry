@@ -1,4 +1,5 @@
 import { DealTimelineView } from "../../components/deal-room/DealTimelineView";
+import { KeyDealMeetings } from "../../components/deal-room/KeyDealMeetings";
 import { DealMembersPanel } from "../../components/deal-room/DealMembersPanel";
 import { DealActivity } from "../../components/deal-room/DealActivity";
 import { DealDocumentSearch } from "../../components/deal-room/DealDocumentSearch";
@@ -73,6 +74,7 @@ export function DealRoomOverviewPage() {
         ) : activeOverviewSection === "site-visits" ? (
           <DealTimelineView
             title="Site Visits"
+            activityPanel={<KeyDealMeetings events={timelineItems} />}
             deal={deal.room}
             events={timelineItems}
             onEventsChange={setTimelineItems}
