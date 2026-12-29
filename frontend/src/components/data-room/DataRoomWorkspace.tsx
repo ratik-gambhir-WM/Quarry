@@ -31,7 +31,6 @@ type DataRoomWorkspaceProps = {
   contents: DataRoomContents;
   dealId: string;
   dealName: string;
-  dealRoomPath: string;
   email?: string;
   navigationState?: WorkspaceLocationState;
   onConnectToSharePoint?: () => void;
@@ -42,7 +41,6 @@ export function DataRoomWorkspace({
   contents,
   dealId,
   dealName,
-  dealRoomPath,
   email,
   navigationState,
   onConnectToSharePoint,
@@ -127,22 +125,21 @@ export function DataRoomWorkspace({
 
   return (
     <div className="relative flex h-full min-h-0 min-w-0 flex-1">
-      {documents.length > 0 ? (
-        <div className="contents" data-workspace-sidebar-replacement>
-          <DataRoomExplorer
-            dealName={dealName}
-            dealRoomPath={dealRoomPath}
-            email={email}
-            navigationState={navigationState}
-            nodes={contents.explorerNodes}
-            onSelectFile={handleSelectDocument}
-            onUploadNewFile={onUploadFiles}
-            rootPath={contents.rootPath}
-            selectedFilePath={selectedDocument?.relativePath}
-            treeLoading={contents.isLoading}
-          />
-        </div>
-      ) : null}
+      <div className="contents" data-workspace-sidebar-replacement>
+        <DataRoomExplorer
+          dealId={dealId}
+          dealName={dealName}
+          email={email}
+          navigationState={navigationState}
+          nodes={contents.explorerNodes}
+          filesSelected={documentSession.status === "closed"}
+          onShowFiles={showFiles}
+          onSelectFile={handleSelectDocument}
+          onUploadNewFile={onUploadFiles}
+          selectedFilePath={selectedDocument?.relativePath}
+          treeLoading={contents.isLoading}
+        />
+      </div>
       <main
         id="main-content"
         ref={mainRef}

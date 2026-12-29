@@ -1,243 +1,189 @@
 import { useMemo, useState } from "react";
-import type { DataRoomTreeNode } from "../../data/dataRoom";
+import { Link } from "react-router-dom";
+import { House } from "lucide-react";
+import { flattenDataRoomFiles, type DataRoomTreeNode } from "../../data/dataRoom";
+import { getDocumentCategoryLabel } from "../../data/documentCategories";
 import type { DealExtractionLocationState } from "../../data/dealExtraction";
+import { DealRoomSidebarNavigation } from "../hub/sidebar/DealRoomWorkspaceSidebar";
+import { Tabs, TabsList, TabsTrigger, TabsContent, TabsIndicator } from "../ui/tabs";
 import { SidebarFrame } from "../hub/sidebar/SidebarFrame";
 import { Icon } from "../ui/Icon";
+import { Button } from "../ui/button";
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "../ui/accordion";
 
 type DataRoomExplorerProps = {
+  dealId: string;
   dealName: string;
-  dealRoomPath: string;
   email?: string;
   navigationState?: DealExtractionLocationState;
   nodes: DataRoomTreeNode[];
   onSelectFile: (node: DataRoomTreeNode) => void;
   onUploadNewFile?: () => void;
-  rootPath?: string;
+  onShowFiles: () => void;
+  filesSelected?: boolean;
   selectedFilePath?: string;
   treeLoading?: boolean;
 };
 
 export function DataRoomExplorer({
+  dealId,
   dealName,
-  dealRoomPath,
   email,
   navigationState,
   nodes,
   onSelectFile,
   onUploadNewFile,
-  rootPath,
+  onShowFiles,
+  filesSelected = false,
   selectedFilePath,
   treeLoading = false,
 }: DataRoomExplorerProps) {
-  const [expansionOverrides, setExpansionOverrides] = useState<
-    Map<string, boolean>
-  >(() => new Map());
-  const expandedNodeIds = useMemo(() => {
-    const expanded = new Set<string>();
-    collectDefaultExpandedNodeIds(nodes, expanded);
-    for (const [id, open] of expansionOverrides) {
-      if (open) expanded.add(id);
-      else expanded.delete(id);
+  const [sidebarView, setSidebarView] = useState("data-room");
+  const categories = useMemo(() => {
+    const groups = new Map<string, DataRoomTreeNode[]>();
+    for (const { node } of flattenDataRoomFiles(nodes)) {
+      const label = getDocumentCategoryLabel(
+        node.classification?.primaryCategoryId,
+      );
+      const category = label === "N/A" ? "Uncategorized" : label;
+      const files = groups.get(category);
+      if (files) files.push(node);
+      else groups.set(category, [node]);
     }
-    return expanded;
-  }, [expansionOverrides, nodes]);
-  function toggleNode(nodeId: string) {
-    setExpansionOverrides((current) =>
-      new Map(current).set(nodeId, !expandedNodeIds.has(nodeId)),
-    );
-  }
+    return [...groups];
+  }, [nodes]);
 
   return (
-    <SidebarFrame
-      alignedHeader
-      email={email}
-      headerBackLabel="Back to Deal Room"
-      headerBackTo={dealRoomPath}
-      navigationState={navigationState}
-      profileSubtitle={dealName}
-      sidebarIcon="folderOpen"
-      sidebarLabel="Data Room"
-    >
-      {({ collapsed }) =>
-        collapsed ? null : (
-          <div className="flex min-h-full flex-col gap-3">
-            <div className="min-h-0 flex-1 pt-2">
-              {rootPath ? (
-                <p
-                  className="mb-3 truncate px-3 text-[10px] font-semibold uppercase tracking-[0.1em] text-sidebar-muted"
-                  title={rootPath}
-                >
-                  Local · {rootPath}
-                </p>
-              ) : null}
-              {treeLoading ? (
-                <ExplorerStatus
-                  detail="Reading the configured local folder…"
-                  title="Loading data room"
-                />
-              ) : null}
-              <div className="space-y-1">
-                {nodes.map((node) => (
-                  <ExplorerNodeItem
-                    depth={0}
-                    expandedNodeIds={expandedNodeIds}
-                    key={node.id}
-                    node={node}
-                    onSelectFile={onSelectFile}
-                    onUploadNewFile={onUploadNewFile}
-                    onToggle={toggleNode}
-                    selectedFilePath={selectedFilePath}
-                  />
-                ))}
-              </div>
-            </div>
-          </div>
-        )
-      }
-    </SidebarFrame>
-  );
-}
-
-type ExplorerNodeItemProps = {
-  depth: number;
-  expandedNodeIds: Set<string>;
-  node: DataRoomTreeNode;
-  onSelectFile: (node: DataRoomTreeNode) => void;
-  onToggle: (nodeId: string) => void;
-  onUploadNewFile?: () => void;
-  selectedFilePath?: string;
-};
-
-function ExplorerNodeItem({
-  depth,
-  expandedNodeIds,
-  node,
-  onSelectFile,
-  onToggle,
-  onUploadNewFile,
-  selectedFilePath,
-}: ExplorerNodeItemProps) {
-  const isFolder = node.kind === "folder";
-  const expanded = expandedNodeIds.has(node.id);
-  const selected = Boolean(
-    node.relativePath && node.relativePath === selectedFilePath,
-  );
-
-  return (
-    <div>
-      <div className="flex items-center">
-        <button
-          aria-current={selected ? "true" : undefined}
-          aria-expanded={isFolder ? expanded : undefined}
-          className={`flex min-w-0 flex-1 items-start gap-2 rounded-lg px-2 py-1.5 text-left transition ${
-            selected
-              ? "bg-sidebar-selected text-sidebar-active"
-              : "text-sidebar-text hover:bg-sidebar-hover hover:text-sidebar-active"
-          }`}
-          onClick={() => {
-            if (isFolder) {
-              onToggle(node.id);
-            } else {
-              onSelectFile(node);
-            }
-          }}
-          style={{ paddingLeft: `${depth * 18 + 8}px` }}
-          title={node.error ? `${node.name} — ${node.error}` : node.name}
-          type="button"
-        >
-          <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center text-sidebar-muted">
-            {isFolder ? (
-              <Icon
-                className="h-4 w-4"
-                name={expanded ? "chevronDown" : "chevronRight"}
+    <Tabs className="contents" value={sidebarView} onValueChange={setSidebarView}>
+      <SidebarFrame
+        alignedHeader
+        email={email}
+        navigationState={navigationState}
+        profileSubtitle={dealName}
+        headerStart={
+          <Button
+            asChild
+            className="size-[1.6rem] text-sidebar-muted"
+            size="icon"
+            variant="ghost"
+          >
+            <Link aria-label="Go to home page" state={navigationState} to="/hub" title="Home">
+              <House aria-hidden="true" className="size-3.5" />
+            </Link>
+          </Button>
+        }
+        headerContent={
+          <TabsList
+            aria-label="Sidebar views"
+            className="relative mx-auto grid h-7 w-48 max-w-full grid-cols-2 rounded-lg border border-outline-variant bg-sidebar-selected p-0.5"
+          >
+            <TabsIndicator
+              className="inset-y-0.5 left-0.5 w-[calc((100%-0.25rem)/2)] rounded-md"
+              style={{
+                transform: sidebarView === "data-room" ? "translateX(100%)" : "translateX(0)",
+              }}
+            />
+            <TabsTrigger className="relative z-10 h-full rounded-md text-xs leading-4 text-sidebar-muted data-[state=active]:text-on-primary-container data-[state=active]:hover:bg-transparent!" value="deal-room">
+              Deal Room
+            </TabsTrigger>
+            <TabsTrigger className="relative z-10 h-full rounded-md text-xs leading-4 text-sidebar-muted data-[state=active]:text-on-primary-container data-[state=active]:hover:bg-transparent!" value="data-room">
+              Data Room
+            </TabsTrigger>
+          </TabsList>
+        }
+      >
+        {({ collapsed }) => collapsed ? null : (
+          <>
+            <TabsContent value="deal-room" forceMount hidden={sidebarView !== "deal-room"}>
+              <DealRoomSidebarNavigation
+                activeDealId={dealId}
+                activeSection="data-room"
+                navigationState={navigationState}
+                disableActiveLink
               />
-            ) : null}
-          </span>
-          <span className={`mt-0.5 shrink-0 ${isFolder ? "text-icon-files" : "text-icon-knowledge"}`}>
-            <Icon
-              className="h-[18px] w-[18px]"
-              name={iconNameForNode(node.kind)}
-            />
-          </span>
-          <span
-            className={`min-w-0 whitespace-normal break-words leading-snug [overflow-wrap:anywhere] ${
-              isFolder ? "text-[13px] font-medium" : "text-[13px]"
-            }`}
-          >
-            {node.name}
-          </span>
-          {node.error ? (
-            <span className="ml-auto shrink-0 text-error">!</span>
-          ) : null}
-        </button>
-        {isFolder && depth === 0 && node.id === "stored-documents" ? (
-          <button
-            aria-label="Upload files to Saved documents"
-            className="flex size-8 shrink-0 items-center justify-center rounded-full text-sidebar-muted transition hover:bg-sidebar-hover hover:text-sidebar-active focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-            disabled={!onUploadNewFile}
-            onClick={onUploadNewFile}
-            title="Upload files"
-            type="button"
-          >
-            <Icon aria-hidden="true" className="size-4" name="plus" />
-          </button>
-        ) : null}
-      </div>
-
-      {isFolder && expanded ? (
-        <div className="space-y-0.5">
-          {node.children?.map((child) => (
-            <ExplorerNodeItem
-              depth={depth + 1}
-              expandedNodeIds={expandedNodeIds}
-              key={child.id}
-              node={child}
-              onSelectFile={onSelectFile}
-              onToggle={onToggle}
-              onUploadNewFile={onUploadNewFile}
-              selectedFilePath={selectedFilePath}
-            />
-          ))}
-        </div>
-      ) : null}
-    </div>
+            </TabsContent>
+            <TabsContent value="data-room" forceMount hidden={sidebarView !== "data-room"}>
+              <nav aria-label="Data room files" className="space-y-2 pt-2">
+                <div className="flex items-center gap-1">
+                  <Button
+                    aria-current={filesSelected ? "page" : undefined}
+                    className="min-w-0 flex-1 justify-start text-sidebar-text aria-current:bg-sidebar-selected"
+                    onClick={onShowFiles}
+                    variant="ghost"
+                  >
+                    <Icon aria-hidden="true" name="listAlt" />
+                    All files
+                  </Button>
+                  {onUploadNewFile ? (
+                    <Button
+                      aria-label="Upload files"
+                      onClick={onUploadNewFile}
+                      size="icon"
+                      variant="ghost"
+                    >
+                      <Icon aria-hidden="true" name="plus" />
+                    </Button>
+                  ) : null}
+                </div>
+                {treeLoading ? (
+                  <p className="px-2 text-xs text-sidebar-muted" role="status">
+                    Loading files…
+                  </p>
+                ) : null}
+                {!treeLoading && categories.length === 0 ? (
+                  <p className="px-2 text-xs text-sidebar-muted">No files to browse.</p>
+                ) : null}
+                <Accordion type="multiple" className="gap-1">
+                  {categories.map(([category, files]) => (
+                    <AccordionItem className="border-0!" key={category} value={category}>
+                      <AccordionTrigger className="items-center gap-2 px-2 py-2 text-[13px] text-sidebar-text hover:bg-sidebar-hover hover:no-underline">
+                        <span className="flex min-w-0 items-start gap-2">
+                          <Icon
+                            aria-hidden="true"
+                            className="mt-0.5 size-4 shrink-0 text-primary-container"
+                            name="folderOpen"
+                          />
+                          <span className="min-w-0 break-words">{category}</span>
+                        </span>
+                      </AccordionTrigger>
+                      <AccordionContent className="space-y-0.5 pb-1 pl-5">
+                        {files.map((node) => (
+                          <Button
+                            aria-current={
+                              node.relativePath && node.relativePath === selectedFilePath
+                                ? "true"
+                                : undefined
+                            }
+                            className="h-auto min-h-8 w-full items-start justify-start gap-2 whitespace-normal py-1.5 text-left text-[13px] font-normal text-sidebar-text aria-current:bg-sidebar-selected aria-current:text-sidebar-active"
+                            key={node.id}
+                            onClick={() => onSelectFile(node)}
+                            title={node.name}
+                            variant="ghost"
+                          >
+                            <Icon
+                              aria-hidden="true"
+                              className="mt-0.5 size-4 shrink-0 text-icon-knowledge"
+                              name={node.kind === "pdf" ? "pdf" : node.kind === "sheet" ? "sheet" : "doc"}
+                            />
+                            <span className="min-w-0 break-words [overflow-wrap:anywhere]">
+                              {node.name}
+                            </span>
+                          </Button>
+                        ))}
+                      </AccordionContent>
+                    </AccordionItem>
+                  ))}
+                </Accordion>
+              </nav>
+            </TabsContent>
+          </>
+        )}
+      </SidebarFrame>
+    </Tabs>
   );
-}
-
-function collectDefaultExpandedNodeIds(
-  nodes: DataRoomTreeNode[],
-  target: Set<string>,
-) {
-  for (const node of nodes) {
-    if (node.defaultExpanded) {
-      target.add(node.id);
-    }
-    if (node.children) {
-      collectDefaultExpandedNodeIds(node.children, target);
-    }
-  }
-}
-
-function ExplorerStatus({ detail, title }: { detail: string; title: string }) {
-  return (
-    <div className="mx-1 mb-3 rounded-lg border border-outline-variant/70 bg-surface-container-lowest p-3">
-      <p className="text-[12px] font-semibold text-sidebar-active">{title}</p>
-      <p className="mt-1 break-words text-[11px] leading-5 text-sidebar-muted">
-        {detail}
-      </p>
-    </div>
-  );
-}
-
-function iconNameForNode(kind: DataRoomTreeNode["kind"]) {
-  switch (kind) {
-    case "folder":
-      return "folderOpen";
-    case "pdf":
-      return "pdf";
-    case "sheet":
-      return "sheet";
-    default:
-      return "doc";
-  }
 }

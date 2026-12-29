@@ -1003,7 +1003,7 @@
 /* Shortcuts, Escape and arrow-key navigation must not wait for visual feedback. */
 html[data-motion-input="keyboard"] :is(
   .quarry-popup-motion, .quarry-dialog-motion, .quarry-backdrop-motion,
-  .quarry-tab-panel, .quarry-sidebar-motion,
+  .quarry-tab-panel, .quarry-tab-indicator, .quarry-sidebar-motion,
   .quarry-accordion-chevron, .quarry-accordion-trigger, .quarry-accordion-content > div,
   .quarry-toolbar-button,
   .file-review-details, .file-review-chevron, .file-review-toggle

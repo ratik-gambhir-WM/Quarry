@@ -611,3 +611,58 @@ async fn authentication_login_limit_is_shared_by_username_and_email() {
         StatusCode::TOO_MANY_REQUESTS
     );
 }
+
+#[tokio::test]
+async fn authentication_profile_names_remain_separate_after_storage_and_login() {
+    let app = test_application().await.unwrap();
+    for (index, (first_name, last_name)) in [
+        ("Ratik", "Gambhir"),
+        ("Anne-Marie", "de la Cruz"),
+        ("Élodie", "D’Angelo"),
+        ("Lee", "Lee"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let username = format!("names-{index}");
+        let (status, session) = call(
+            &app.router,
+            "POST",
+            "/api/v1/auth/register",
+            json!({
+                "username": username,
+                "password": "a sufficiently long password",
+                "email": format!("{username}@westmonroe.com"),
+                "firstName": format!("  {first_name}  "),
+                "lastName": format!("  {last_name}  "),
+            }),
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::CREATED, "{session}");
+        assert_eq!(session["user"]["firstName"], first_name);
+        assert_eq!(session["user"]["lastName"], last_name);
+        let (status, me) = call(
+            &app.router,
+            "GET",
+            "/api/v1/auth/me",
+            Value::Null,
+            Some(&session),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{me}");
+        assert_eq!(me["user"]["firstName"], first_name);
+        assert_eq!(me["user"]["lastName"], last_name);
+        let (status, login) = call(
+            &app.router,
+            "POST",
+            "/api/v1/auth/login",
+            json!({"username": username, "password": "a sufficiently long password"}),
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{login}");
+        assert_eq!(login["user"]["firstName"], first_name);
+        assert_eq!(login["user"]["lastName"], last_name);
+    }
+}

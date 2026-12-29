@@ -370,8 +370,12 @@ password step, retaining the entered identity and allowing users to go back. The
 animate unless reduced motion is requested. Registration shows a fixed
 `@westmonroe.com` suffix and the backend enforces that exact email domain. Auth fields use native,
 named inputs and read their current values through `FormData` at submission so browser/password-manager
-autofill does not depend on React change events. Native required-field validation blocks empty
-submissions; submit buttons disable only while a request is pending. Password fields expose an
+autofill does not depend on React change events. First and last names remain separate through
+registration, storage, and session responses. Only surrounding whitespace is trimmed; spelling,
+capitalization, accents, apostrophes, hyphens, and compound surnames are preserved. Display names
+join those two fields with a space; no first-name prefix removal or inferred name splitting occurs.
+Native required-field validation blocks empty submissions; submit buttons disable only while a
+request is pending. Password fields expose an
 inline eye control, report Caps Lock, and preserve entered values across visibility and error
 rerenders; passwords are never trimmed. Reload restores a structurally valid, unexpired cached
 session without extending its server expiry. Router state and the removed `quarry.workspace.email` storage key cannot authenticate a user. See [authentication](#12-security-and-trust-boundaries).
@@ -433,10 +437,16 @@ global state or query-cache library.
   Collapsing any shared sidebar reduces its rail from 288px to 48px, leaving only the centered
   expand button. Back/navigation, profile and logo/tool controls are hidden from view and keyboard
   navigation until expanded; the flex layout gives the released width to the main inset surface.
-  An unselected Data Room keeps the Deal Room sidebar and the same inset main surface used
-  by the other deal routes. Opening a document preview replaces that sidebar in the same shell slot
-  with the Data Room file explorer; closing the last document tab restores the Deal Room sidebar, while the
-  explorer's left-arrow back control returns to Deal Home.
+  Entering Data Room replaces the Deal Room sidebar with its category file explorer and keeps
+  the existing inset file-review table as the landing view. Expandable folders use the table's
+  primary classification labels, with Uncategorized for files without a recognized category.
+  Selecting a file opens the existing document viewer; All files returns to the table without
+  closing document tabs. Closing the last tab keeps the explorer. Its header has connected, text-only
+  Deal Room and Data Room tabs with a sliding active indicator, centered between equal-width Home
+  and collapse controls. Home links to `/hub` and hides with the tabs when collapsed. The tabs switch sidebar views without
+  navigating or unmounting the current table/viewer or category folders. The Deal Room view reuses
+  the normal route navigation, with Data Room marked current and inert; other links navigate to
+  their normal page/sidebar. Keyboard selection and reduced motion use immediate indicator changes.
 - Notebook uses native BlockNote edit buffers plus explicit server saves. Its `NotebookProvider`
   owns search, URL selection and the mobile drawer around `WorkspaceHomeShell`. The sidebar reuses
   `SidebarFrame`, profile/collapse behavior and Back to Deal Hub. The expanded sidebar and mobile
@@ -596,9 +606,9 @@ global state or query-cache library.
   separately emitted PDFium engine runtime is tracked alongside other non-application PDF engine
   assets by the bundle-size check. Neither is requested by an
   unselected Data Room. The viewer no longer exposes a raw-text mode; the raw-text API and
-  session request/cache capability remain available below the UI. The selected-document session also owns the sidebar swap: the
-  Data Room explorer exists while any document tabs are open (including the New tab picker), and the
-  workspace shell suppresses its normal sidebar whenever that structural replacement is mounted.
+  session request/cache capability remain available below the UI. The Data Room route keeps its
+  explorer mounted across the landing table, document tabs, and New tab picker; the workspace
+  shell suppresses its normal sidebar whenever that structural replacement is mounted.
 - `DataRoomWorkspace` owns selected-document search coordination. It registers live current-file,
   file identities/names, page-count, requested-page, boundary, and focus capabilities with the Data
   Room tools registry. The route also registers the stored-file catalog without an open preview;
@@ -828,10 +838,10 @@ Pointer expansion uses the shared content/chevron motion tokens; keyboard and re
 paths are immediate. Stored-document listings include the current immutable version's `sizeBytes`
 from PostgreSQL; local tree entries include file byte sizes from non-following filesystem metadata.
 Missing sizes display `N/A`. This is additive JSON metadata passed through both API adapters and
-the desktop gateway; routes, authorization and schemas are unchanged. When a selected document replaces the normal
-workspace sidebar with the Data Room explorer, Saved documents has a separate plus button that
-opens the existing file-upload modal without toggling the folder; dismissing it restores focus to
-the plus button. The former four-icon toolbar is removed. Upload uses the ReUI dialog primitives,
+the desktop gateway; routes, authorization and schemas are unchanged. The Data Room explorer
+reuses shared accordion disclosures and folder/file icons. Its separate upload plus button beside
+All files opens the existing file-upload modal without toggling a category; dismissing it restores
+focus to the plus button. The former four-icon toolbar is removed. Upload uses the ReUI dialog primitives,
 including focus trapping and a scrollable body.
 Its compact dropzone and selected-file rows use motion-aware transitions; per-file processing
 retains the activity circle, completion check, selection, and retry behavior. The sidebar's West
