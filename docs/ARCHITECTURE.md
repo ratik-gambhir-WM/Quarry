@@ -437,7 +437,8 @@ global state or query-cache library.
   leaving the Assistant route or unmounting its conversation; Chat shows the persisted regular
   thread list plus a New chat action. The normal home sidebar still labels `/hub/assistant` as Assistant
   and uses an animated Twitch glyph.
-  The Deal Room sidebar identity opens a deal-switching menu from the existing workspace deal
+  The Deal Room sidebar identity shows the current project name without an icon and opens a compact,
+  trigger-width deal-switching menu using the shared dropdown styling and existing workspace deal
   resource. It lists other accessible non-terminal deals directly, without a heading (excluding Closed and Pencils Down),
   preserves navigation state, and links to the selected deal’s overview route. Its back and collapse
   controls remain separate; an empty menu explains that no other active deals are available.
@@ -446,9 +447,15 @@ global state or query-cache library.
   matching the paginated tables; the sidebar bottom inset includes the main panel’s 8-pixel
   margin and 1-pixel border so its divider aligns with the desktop File review footer. Pagination
   can grow on narrow screens.
-  Collapsing any shared sidebar reduces its rail from 288px to 48px, leaving only the centered
-  expand button. Back/navigation, profile and logo/tool controls are hidden from view and keyboard
-  navigation until expanded; the flex layout gives the released width to the main inset surface.
+  The shared workspace shell owns sidebar collapse state. Collapsing reduces the sidebar from
+  288px to zero width, preserving its mounted navigation state while making its contents inert
+  and hidden from accessibility. The toggle uses the supplied panel/chevron SVG and stays at the
+  far left inside the main header in both states; no detached collapsed rail remains. The main
+  page retains its inset margin. Data Room places the same toggle in its file-review header,
+  empty/loading/error header or a pinned leading slot in the document-tab strip. PDF side-panel
+  controls reuse the same icon. Sidebar toggle glyphs use the same 16px size as adjacent header
+  controls, within the existing 32px workspace button hit area.
+  Keyboard focus stays on the toggle; keyboard and reduced-motion changes are immediate.
   Entering Data Room replaces the Deal Room sidebar with its category file explorer and keeps
   the existing inset file-review table as the landing view. Expandable folders use the table's
   primary classification labels, with Uncategorized for files without a recognized category.
@@ -457,8 +464,8 @@ global state or query-cache library.
   collapsed, preserving their expansion state when reopened.
   Selecting a file opens the existing document viewer; All files returns to the table without
   closing document tabs. Closing the last tab keeps the explorer. Its header has connected, text-only
-  Deal Room and Data Room tabs with a sliding active indicator, centered between equal-width Home
-  and collapse controls. Home links to `/hub` and hides with the tabs when collapsed. The tabs switch sidebar views without
+  Deal Room and Data Room tabs with a sliding active indicator beside Home. Home links to `/hub` and hides with the tabs when collapsed; the main-header
+  toggle remains available. The tabs switch sidebar views without
   navigating or unmounting the current table/viewer or category folders. The Deal Room view reuses
   the normal route navigation, with Data Room marked current and inert; other links navigate to
   their normal page/sidebar. Keyboard selection and reduced motion use immediate indicator changes.
@@ -693,7 +700,13 @@ global state or query-cache library.
   Room as its primary navigation. It groups Data Room, Analysis, and Deliverable under a Deal Artifacts
   section. Their animated
   folder-tree, file-stack, and ship icons respectively honor the operating system's reduced-motion
-  preference.
+  preference. Analysis opens its own inset main surface at the existing `/analysis` child route
+  and structurally replaces the sidebar using the Data Room pattern. Its Home button returns to
+  `/hub`; connected Deal Room/Analysis header tabs switch sidebar navigation without leaving the
+  analysis view. Recommended projects, Maturity ratings and Findings select clearly labelled layout
+  placeholders using the `view` query parameter, preserving history and navigation state. A shared
+  section Select keeps those views reachable below the desktop sidebar breakpoint. No
+  analysis API, generated results or persistence is implemented.
   Deal Room tabs and both Deliverables headers occupy the same fixed-height `WorkspaceMain` header
   rail and bottom divider inside the persistent `WorkspaceShell`. The overview
   section enables Overview, Deal Activity, Site Visits, File Summary, Scope, Team, and Search documents.

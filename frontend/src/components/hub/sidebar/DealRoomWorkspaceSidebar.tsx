@@ -59,15 +59,12 @@ export function DealRoomWorkspaceSidebar({
           <DropdownMenuTrigger asChild>
             <button
               aria-label="Switch deal room"
-              className="flex min-w-0 flex-1 items-center gap-2 rounded-xl bg-sidebar-selected px-2 py-1.5 text-left text-sidebar-active outline-none focus-visible:ring-2 focus-visible:ring-primary-fixed [@media(hover:hover)]:hover:bg-sidebar-hover active:brightness-95"
+              className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-lg bg-sidebar-selected px-2.5 text-left text-sidebar-active outline-none focus-visible:ring-2 focus-visible:ring-primary-fixed [@media(hover:hover)]:hover:bg-sidebar-hover active:brightness-95"
               title={activeDeal?.room.name}
               type="button"
             >
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary-container text-on-primary-container shadow-[0_4px_12px_rgba(7,1,84,0.12)]">
-                <SidebarIcon inheritColor className="h-4 w-4" name="dashboard" />
-              </span>
-              <span className="min-w-0 flex-1 truncate text-[13px] font-semibold leading-5">
-                Deal Room
+              <span className="min-w-0 flex-1 truncate text-[13px] font-medium leading-5">
+                {activeDeal?.room.name ?? "Select project"}
               </span>
               <ChevronDown
                 aria-hidden="true"
@@ -77,12 +74,11 @@ export function DealRoomWorkspaceSidebar({
           </DropdownMenuTrigger>
           <DropdownMenuContent
             align="start"
-            className="min-w-64 max-w-80 rounded-xl p-2 motion-reduce:animate-none [font-family:var(--font-sidebar)]"
+            className="max-w-[calc(100vw-2rem)] [font-family:var(--font-sidebar)]"
           >
             {otherActiveDeals.map((deal) => (
-              <DropdownMenuItem asChild key={deal.room.id}>
+              <DropdownMenuItem asChild className="min-h-8 whitespace-normal break-words px-2 text-[13px] leading-5" key={deal.room.id}>
                 <Link
-                  className="min-h-9 whitespace-normal break-words text-[13px]"
                   state={navigationState}
                   to={getDealRoomPath(deal.room.id)}
                 >
@@ -91,7 +87,7 @@ export function DealRoomWorkspaceSidebar({
               </DropdownMenuItem>
             ))}
             {otherActiveDeals.length === 0 ? (
-              <p className="px-2 py-3 text-xs text-muted-foreground">
+              <p className="px-2 py-1.5 text-xs leading-5 text-muted-foreground">
                 No other active deals.
               </p>
             ) : null}

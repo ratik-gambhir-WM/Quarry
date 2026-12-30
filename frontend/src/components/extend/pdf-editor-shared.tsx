@@ -13,6 +13,7 @@ import type { CaptureAreaEvent } from "@embedpdf/plugin-capture/react";
 
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { SidebarCollapseIcon } from "@/components/ui/SidebarCollapseIcon";
 import { Kbd } from "@/components/ui/kbd";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import {
@@ -21,8 +22,6 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import {
-  PanelLeft,
-  PanelRight,
   Undo2,
   Redo2,
   CircleMinus,
@@ -330,10 +329,10 @@ export type PdfEditorGlyphProps = {
 };
 export type PdfEditorGlyph = React.ComponentType<PdfEditorGlyphProps>;
 export function PanelLeftGlyph({ className, style }: PdfEditorGlyphProps) {
-  return <PanelLeft className={className} style={style} />;
+  return <SidebarCollapseIcon className={className} style={style} />;
 }
 export function PanelRightGlyph({ className, style }: PdfEditorGlyphProps) {
-  return <PanelRight className={className} style={style} />;
+  return <SidebarCollapseIcon className={cn("-scale-x-100", className)} style={style} />;
 }
 export function UndoGlyph({ className, style }: PdfEditorGlyphProps) {
   return <Undo2 className={className} style={style} />;

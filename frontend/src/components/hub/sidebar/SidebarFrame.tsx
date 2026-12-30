@@ -11,6 +11,7 @@ import { Icon } from "../../ui/Icon";
 import { SidebarIcon } from "./SidebarIcon";
 import { ProfilePreferences } from "./ProfilePreferences";
 import { DropdownMenu, DropdownMenuTrigger } from "../../ui/dropdown-menu";
+import { useWorkspaceSidebar } from "../workspaceSidebarState";
 
 type SidebarFrameProps = {
   alignedHeader?: boolean;
@@ -45,7 +46,7 @@ export function SidebarFrame({
   sidebarLabel = "Workspace",
   showHeaderBackButton = true,
 }: SidebarFrameProps) {
-  const [collapsed, setCollapsed] = useState(false);
+  const collapsed = useWorkspaceSidebar()?.collapsed ?? false;
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const teamLabel = getTeamLabel(email);
   const subtitle = profileDeal
@@ -54,8 +55,11 @@ export function SidebarFrame({
 
   return (
     <aside
+      data-collapsed={collapsed ? "" : undefined}
+      aria-hidden={collapsed || undefined}
+      inert={collapsed}
       className={`workspace-sidebar quarry-sidebar-motion hidden h-full shrink-0 overflow-hidden text-sidebar-text transition-[width] duration-[var(--motion-sidebar)] ease-[var(--ease-out-expo)] lg:flex [font-family:var(--font-sidebar)] ${
-        collapsed ? "w-12" : "w-72"
+        collapsed ? "w-0" : "w-72"
       }`}
     >
       <div className="flex h-full min-h-0 w-full flex-col">
@@ -106,23 +110,7 @@ export function SidebarFrame({
             </>
           )}
 
-          <button
-            aria-controls="workspace-sidebar-navigation"
-            aria-expanded={!collapsed}
-            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-            className={`${collapsed ? "mx-auto" : "ml-auto"} flex h-[1.6rem] w-[1.6rem] shrink-0 items-center justify-center rounded-md text-sidebar-muted transition hover:bg-sidebar-hover hover:text-sidebar-active focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-fixed`}
-            onClick={() => {
-              setCollapsed((isCollapsed) => !isCollapsed);
-              setProfileMenuOpen(false);
-            }}
-            type="button"
-          >
-            <Icon
-              className={`h-3.5 w-3.5 transition-transform ${collapsed ? "rotate-180" : ""}`}
-              name="sidebar"
-            />
-          </button>
+
         </div>
 
         {/* Match the main panel’s 8px bottom margin plus its 1px border. */}

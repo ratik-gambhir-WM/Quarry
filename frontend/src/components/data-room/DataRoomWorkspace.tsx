@@ -16,6 +16,7 @@ import type { WorkspaceLocationState } from "../../data/workspace";
 import type { DataRoomContents } from "../../hooks/useDataRoomContents";
 import { useDocumentSession } from "../../hooks/useDocumentSession";
 import { BrowserTabs } from "../tab-browser";
+import { WorkspaceSidebarToggle } from "../hub/workspaceSidebarState";
 import { EmptyState } from "../empty-state/empty-state";
 import { DataRoomExplorer } from "./DataRoomExplorer";
 import { FileReviewTable } from "./FileReviewTable";
@@ -174,6 +175,7 @@ export function DataRoomWorkspace({
           <div className="flex min-h-0 min-w-0 flex-1 basis-0 overflow-hidden">
             {documents.length > 0 ? (
               <BrowserTabs
+                leading={<div className="sticky left-0 z-10 hidden shrink-0 self-center bg-surface-container pr-2 lg:flex"><WorkspaceSidebarToggle /></div>}
                 id={tabsId}
                 tabs={[
                   ...documents.map((document) => ({
@@ -232,6 +234,7 @@ export function DataRoomWorkspace({
                   </Suspense>
                 ) : (
                   <FileReviewTable
+                    showSidebarToggle={false}
                     files={contents.reviewFiles}
                     onSelectFile={handleSelectDocument}
                   />
@@ -291,7 +294,8 @@ function DocumentPreviewFallback({
 function DataRoomStateLayout({ children }: { children: ReactNode }) {
   return (
     <section className="glass-panel workspace-pane flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-none border-y-0">
-      <header className="flex h-12 shrink-0 items-center border-b border-outline-variant bg-background px-5">
+      <header className="flex h-12 shrink-0 items-center gap-3 border-b border-outline-variant bg-background px-4">
+        <WorkspaceSidebarToggle />
         <h1 className="text-[1rem] font-bold text-text-main [font-family:var(--font-heading)]">
           Data Room Vault
         </h1>

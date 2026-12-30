@@ -1,12 +1,13 @@
 // @vitest-environment happy-dom
 
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it } from "vitest";
 import { ThemeModeProvider } from "@/hooks/useThemeMode";
 import { UserProvider } from "@/auth/UserProvider";
+import { WorkspaceLayout } from "@/components/hub/WorkspaceLayout";
 import { SidebarFrame } from "@/components/hub/sidebar/SidebarFrame";
 
 describe("SidebarFrame", () => {
@@ -67,19 +68,18 @@ describe("SidebarFrame", () => {
     );
   });
 
-  it("collapses to a narrow rail with only the expand control and restores content", async () => {
+  it("collapses fully while keeping the expand control inside the main header", async () => {
     const user = userEvent.setup();
 
-    render(
+    const { container } = render(
       <MemoryRouter>
-        <SidebarFrame alignedHeader>
-          <nav>
-            <a href="/example">
-              <svg aria-hidden="true" />
-              <span>Example</span>
-            </a>
-          </nav>
-        </SidebarFrame>
+        <WorkspaceLayout header={<span>Page header</span>} sidebar={
+          <SidebarFrame alignedHeader>
+            <nav><a href="/example"><svg aria-hidden="true" /><span>Example</span></a></nav>
+          </SidebarFrame>
+        }>
+          Main content
+        </WorkspaceLayout>
       </MemoryRouter>,
     );
 
@@ -88,10 +88,12 @@ describe("SidebarFrame", () => {
     const expandButton = screen.getByRole("button", {
       name: /^Expand sidebar$/,
     });
-    expect(expandButton.classList.contains("mx-auto")).toBe(true);
-    expect(expandButton.closest("aside")?.classList.contains("w-12")).toBe(true);
+    const sidebar = container.querySelector("aside");
+    if (!sidebar) throw new Error("Missing sidebar");
+    expect(expandButton.closest("main")).toBeTruthy();
+    expect(sidebar.classList.contains("w-0")).toBe(true);
     expect(screen.getAllByRole("button")).toEqual([expandButton]);
-    expect(screen.queryAllByRole("link")).toHaveLength(0);
+    expect(within(sidebar).queryAllByRole("link")).toHaveLength(0);
     expect(screen.queryByRole("img", { name: "Quarry" })).toBeNull();
     expect(expandButton.getAttribute("aria-expanded")).toBe("false");
 
@@ -99,7 +101,7 @@ describe("SidebarFrame", () => {
     expect(screen.getByRole("link", { name: "Example" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Back to home page" })).toBeTruthy();
     expect(screen.getByRole("button", { name: /profile$/ })).toBeTruthy();
-    expect(expandButton.closest("aside")?.classList.contains("w-72")).toBe(true);
+    expect(sidebar.classList.contains("w-72")).toBe(true);
   });
 
   it("renders its back control as a left arrow to the requested destination", () => {

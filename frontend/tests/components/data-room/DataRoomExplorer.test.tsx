@@ -1,13 +1,19 @@
 // @vitest-environment happy-dom
 
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render as renderUI, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { ReactNode } from "react";
+import { WorkspaceSidebarProvider, WorkspaceSidebarToggle } from "@/components/hub/workspaceSidebarState";
 import { DataRoomExplorer } from "@/components/data-room/DataRoomExplorer";
 import { buildStoredDocumentNodes, type DataRoomTreeNode } from "@/data/dataRoom";
 
 afterEach(cleanup);
+
+function render(ui: ReactNode) {
+  return renderUI(<WorkspaceSidebarProvider>{ui}<main><WorkspaceSidebarToggle /></main></WorkspaceSidebarProvider>);
+}
 
 function CurrentLocation() {
   const location = useLocation();

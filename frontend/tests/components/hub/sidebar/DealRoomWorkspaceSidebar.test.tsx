@@ -89,6 +89,7 @@ describe("DealRoomWorkspaceSidebar", () => {
       </MemoryRouter>,
     );
     const trigger = screen.getByRole("button", { name: "Switch deal room" });
+    expect(trigger.textContent).toBe("Current deal");
     await user.click(trigger);
     expect(screen.getAllByRole("menuitem")).toHaveLength(1);
     expect(
