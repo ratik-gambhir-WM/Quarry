@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
+import userEvent from "@testing-library/user-event";
 import { Assistant } from "@/pages/Assistant";
 
 const { shellProps } = vi.hoisted(() => ({ shellProps: vi.fn() }));
@@ -53,5 +54,16 @@ describe("Assistant", () => {
         sidebarMode: "assistant",
       }),
     );
+  });
+
+  it("offers chat scope through the shared keyboard-accessible selector", async () => {
+    const user = userEvent.setup();
+    render(<MemoryRouter><Assistant /></MemoryRouter>);
+    const selector = screen.getByRole("combobox", { name: "Chat scope" });
+    expect(selector.textContent).toContain("All chats");
+    selector.focus();
+    await user.keyboard("{Enter}");
+    await user.click(screen.getByRole("option", { name: "Freeform chats" }));
+    expect(screen.getByRole("combobox", { name: "Chat scope" }).textContent).toContain("Freeform chats");
   });
 });

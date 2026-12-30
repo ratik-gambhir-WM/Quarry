@@ -1,10 +1,13 @@
 import { useState } from "react";
-import { Search } from "lucide-react";
+import { Search, X } from "lucide-react";
 import { VaultTable } from "../components/hub/VaultTable";
 import { WorkspaceHeader } from "../components/hub/WorkspaceHeader";
 import { WorkspaceHomeShell } from "../components/hub/WorkspaceHomeShell";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
+import { Badge } from "../components/ui/badge";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
+import { useContentTransition } from "../hooks/useContentTransition";
 import { vaultTableRows } from "../fixtures/vault/items";
 
 const vaultSections = [
@@ -25,6 +28,7 @@ export function VaultPage() {
   const [section, setSection] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [project, setProject] = useState("");
+  const tableRef = useContentTransition(`${section ?? "all"}:${project}`);
   const search = query.trim().toLocaleLowerCase();
   const rows = vaultTableRows.filter((row) =>
     (section === null || row.type === section) &&
@@ -46,34 +50,35 @@ export function VaultPage() {
       contentClassName="py-6"
       header={<WorkspaceHeader title="Vault" />}
     >
-      <div className="mx-auto w-full max-w-[1600px] px-4 pb-8 sm:px-8">
-        <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
+      <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-6 px-4 pb-8 sm:px-8">
+        <header className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
-            <p aria-hidden="true" className="type-h1 text-text-main">Vault</p>
-            <p className="mt-2 w-full max-w-[36rem] text-[14px] leading-relaxed text-muted">
-              Find documents, insights, and tasks across your workspace.
+            <h2 className="text-[24px] font-normal leading-8 tracking-tight text-on-surface">Workspace library</h2>
+            <p className="mt-1.5 text-[13px] leading-6 text-muted">
+              Documents, insights, and tasks. Together in one place.
             </p>
           </div>
-          <span className="rounded-md border border-outline-variant bg-surface-container-low px-2.5 py-1 text-[12px] text-muted">
+          <Badge variant="outline" className="mt-1 rounded-md border-outline-variant px-2 py-1 text-[11px] font-normal text-muted">
             Sample data
-          </span>
-        </div>
+          </Badge>
+        </header>
 
-        <div role="group" aria-label="Vault categories" className="mb-4 overflow-x-auto pb-2">
-          <div className="flex min-w-max items-center gap-1">
+        <div role="group" aria-label="Vault categories" className="min-w-0 overflow-x-auto border-b border-outline-variant/70">
+          <div className="flex min-w-max items-center gap-5">
             {vaultSections.map(({ label, type }) => {
               const count = vaultTableRows.filter((row) => type === null || row.type === type).length;
+              const selected = section === type;
               return (
                 <Button
                   key={label}
                   variant="ghost"
-                  aria-pressed={section === type}
+                  aria-pressed={selected}
                   onClick={() => setSection(type)}
-                  className={"h-11 gap-2 px-3 text-[13px] motion-reduce:transition-none " +
-                    (section === type ? "bg-surface-container-high text-text-main" : "text-muted")}
+                  className={"h-10 gap-2 rounded-none border-x-0 border-t-0 border-b-2 px-0 text-[12px] shadow-none transition-colors motion-reduce:transition-none " +
+                    (selected ? "border-primary text-primary" : "border-transparent text-muted")}
                 >
                   {label}
-                  <span className="text-[11px] tabular-nums text-muted">{count}</span>
+                  <span className={"rounded px-1.5 text-[10px] tabular-nums " + (selected ? "bg-primary text-primary-foreground" : "bg-surface-container text-muted")}>{count}</span>
                 </Button>
               );
             })}
@@ -81,26 +86,29 @@ export function VaultPage() {
         </div>
 
         <section aria-label="Vault items" className="min-w-0">
-          <div className="flex flex-wrap items-end gap-3 border-b border-outline-variant/70 pb-4">
-            <div className="w-full sm:w-auto sm:flex-1 sm:max-w-[26rem]">
-              <label htmlFor="vault-search" className="mb-1.5 block text-[12px] font-medium text-text-main">Search Vault</label>
-              <div className="relative">
-                <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-3.5 h-4 w-4 text-muted" />
-                <Input id="vault-search" type="search" placeholder="Search names, sources, or people" value={query} onChange={(event) => setQuery(event.target.value)} className="h-11 pl-9" />
-              </div>
+          <div className="flex flex-wrap items-center gap-3 border-b border-outline-variant/70 pb-4">
+            <div className="relative w-full sm:max-w-[400px] sm:flex-1">
+              <label htmlFor="vault-search" className="sr-only">Search Vault</label>
+              <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
+              <Input id="vault-search" type="search" placeholder="Search names, sources, or people" value={query} onChange={(event) => setQuery(event.target.value)} className="h-9 rounded-lg pl-9 shadow-none" />
             </div>
-            <div className="min-w-0 flex-1 sm:flex-none">
-              <label htmlFor="vault-project" className="mb-1.5 block text-[12px] font-medium text-text-main">Project</label>
-              <select id="vault-project" value={project} onChange={(event) => setProject(event.target.value)} className="h-11 w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-3 text-[14px] text-text-main focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:w-48">
-                <option value="">All projects</option>
-                {projects.map((name) => <option key={name} value={name}>{name}</option>)}
-              </select>
-            </div>
-            {hasFilters && <Button variant="ghost" onClick={clearFilters} className="h-11 text-muted motion-reduce:transition-none">Clear filters</Button>}
-            <p role="status" className="ml-auto pb-3 text-[12px] tabular-nums text-muted">{rows.length} {rows.length === 1 ? "item" : "items"}</p>
+            <Select value={project || "all"} onValueChange={(value) => setProject(value === "all" ? "" : value)}>
+              <SelectTrigger aria-label="Project" className="h-9 w-full justify-between rounded-lg bg-surface-container-lowest px-3 text-[12px] sm:w-44">
+                <SelectValue>{project || "All projects"}</SelectValue>
+              </SelectTrigger>
+              <SelectContent align="start" position="popper">
+                <SelectItem value="all">All projects</SelectItem>
+                {projects.map((name) => <SelectItem key={name} value={name}>{name}</SelectItem>)}
+              </SelectContent>
+            </Select>
+            {hasFilters && <Button variant="ghost" onClick={clearFilters} className="h-9 gap-1.5 text-[12px] text-muted motion-reduce:transition-none"><X aria-hidden="true" className="size-3.5" />Clear filters</Button>}
+            <p role="status" className="ml-auto text-[12px] tabular-nums text-muted">{rows.length} {rows.length === 1 ? "item" : "items"}</p>
           </div>
-          <VaultTable rows={rows} />
+          <div ref={tableRef}>
+            <VaultTable rows={rows} />
+          </div>
         </section>
+        <p className="text-[11px] leading-5 text-muted">Sample items are for preview. They aren’t connected to your workspace files.</p>
       </div>
     </WorkspaceHomeShell>
   );

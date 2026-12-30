@@ -94,6 +94,7 @@ describe("QueryChatRuntimeProvider", () => {
     );
 
     expect(await screen.findByTestId("thread-history-skeleton")).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "How can I help you today?" })).toBeNull();
     resolveThread?.(threadDetail);
     const userMessage = await screen.findByText("Earlier user question");
     const assistantMessage = screen.getByText("Earlier assistant answer");
@@ -294,6 +295,7 @@ describe("QueryChatRuntimeProvider", () => {
         "Couldn’t load this chat. Please select it again.",
       ),
     ).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "How can I help you today?" })).toBeNull();
 
     await user.click(threadButton);
     expect(await screen.findByText("Earlier assistant answer")).toBeTruthy();

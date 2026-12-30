@@ -17,7 +17,7 @@
 
 @theme inline {
   /* Tailwind compatibility aliases; app themes are defined once in @layer base. */
-  --color-accent: var(--theme-interactive);
+  --color-accent: var(--accent);
   --color-muted: var(--theme-text-muted);
   --color-text-main: var(--theme-text-strong);
   --color-surface: var(--theme-surface-base);
@@ -151,12 +151,12 @@
     --theme-translucent-border: #dcdce1;
 
     /* Interactive and supporting accents */
-    --theme-interactive: #50658e;
+    --theme-interactive: var(--theme-chat-action);
     --theme-on-interactive: #ffffff;
     --theme-interactive-soft: #f0f0f0;
     --theme-interactive-soft-hover: #e7e7e7;
     --theme-focus: #e8eef8;
-    --theme-action: #0c006b;
+    --theme-action: var(--theme-chat-action);
     --theme-chat-action: #1f177c;
     --theme-on-chat-action: #ffffff;
     --theme-action-hover: #211781;
@@ -884,8 +884,8 @@
   --secondary-foreground: var(--theme-text-strong);
   --muted: var(--theme-surface-muted);
   --muted-foreground: var(--theme-text-muted);
-  --accent: var(--theme-interactive-soft);
-  --accent-foreground: var(--theme-text-strong);
+  --accent: var(--theme-chat-action);
+  --accent-foreground: var(--theme-on-chat-action);
   --destructive: var(--theme-error);
   --border: var(--theme-border);
   --input: var(--theme-border);

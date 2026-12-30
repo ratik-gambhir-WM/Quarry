@@ -195,6 +195,7 @@ describe("DealRoomPage", () => {
 
     expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
       "Overview",
+      "Wiki",
       "Deal Activity",
       "Site Visits",
       "File Summary",
@@ -204,6 +205,7 @@ describe("DealRoomPage", () => {
       "Team",
       "Search documents",
     ]);
+    expect(screen.getByRole("tab", { name: "Wiki, coming soon" })).toHaveProperty("disabled", true);
     expect(
       screen.getByRole("heading", { level: 1, name: "Project Alpha" }),
     ).not.toBeNull();

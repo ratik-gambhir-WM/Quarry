@@ -125,9 +125,10 @@ export function SidebarFrame({
           </button>
         </div>
 
+        {/* Match the main panel’s 8px bottom margin plus its 1px border. */}
         <div
           hidden={collapsed}
-          className={`${collapsed ? "hidden" : "flex"} min-h-0 flex-1 flex-col p-4`}
+          className={`${collapsed ? "hidden" : "flex"} min-h-0 flex-1 flex-col px-4 pt-4 pb-[9px]`}
         >
           <div
             id="workspace-sidebar-navigation"
@@ -140,29 +141,29 @@ export function SidebarFrame({
               : children}
           </div>
 
-          <div className="shrink-0 border-t border-outline-variant/70 pt-2">
-            <div className="relative">
+          <div data-slot="workspace-sidebar-footer" className="flex h-12 shrink-0 items-center border-t border-outline-variant/70">
+            <div className="relative w-full">
               <div className={`flex items-center gap-2 ${collapsed ? "flex-col" : ""}`}>
                 <DropdownMenu open={profileMenuOpen} onOpenChange={setProfileMenuOpen}>
                   <DropdownMenuTrigger asChild>
                     <button
                       aria-label={`${teamLabel} profile`}
-                      className={`flex min-w-0 flex-1 items-center rounded-lg py-2 text-left transition hover:bg-sidebar-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-fixed ${
-                        collapsed ? "justify-center px-0" : "gap-3 px-3"
+                      className={`flex h-9 min-w-0 flex-1 items-center rounded-lg text-left transition hover:bg-sidebar-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-fixed ${
+                        collapsed ? "justify-center px-0" : "gap-2.5 px-2"
                       }`}
                       type="button"
                     >
-                      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-secondary-fixed-dim text-white">
-                        <span className="text-[12px] font-semibold">
+                      <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-secondary-fixed-dim text-white">
+                        <span className="text-[11px] font-semibold">
                           {teamLabel.slice(0, 1)}
                         </span>
                       </div>
                       {collapsed ? null : (
                         <div className="min-w-0">
-                          <p className="truncate text-[13px] font-medium leading-5 text-sidebar-active">
+                          <p className="truncate text-[12px] font-medium leading-4 text-sidebar-active">
                             {teamLabel}
                           </p>
-                          <p className="truncate text-[11px] font-normal leading-4 text-sidebar-muted">
+                          <p className="truncate text-[10px] font-normal leading-3 text-sidebar-muted">
                             {subtitle}
                           </p>
                         </div>

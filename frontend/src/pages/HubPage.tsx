@@ -1,8 +1,7 @@
-import { AiSearchCard } from "../components/hub/cards/AiSearchCard";
+import { ActiveDealsCards } from "../components/hub/cards/ActiveDealsCards";
 import { SuggestedContentCard } from "../components/hub/cards/SuggestedContentCard";
 import { WorkspaceHeader } from "../components/hub/WorkspaceHeader";
 import { WorkspaceHomeShell } from "../components/hub/WorkspaceHomeShell";
-import { hubAiSuggestions } from "../fixtures/hub/search";
 
 export function HubPage() {
   return (
@@ -11,11 +10,11 @@ export function HubPage() {
         <div className="space-y-2">
           <h2 className="type-h1 text-on-surface">Your workspace</h2>
           <p className="type-body-sm text-on-surface-variant">
-            Pick up your work or start a conversation.
+            Pick up where you left off. Your active deals, all in one place.
           </p>
         </div>
 
-        <AiSearchCard suggestions={hubAiSuggestions} />
+        <ActiveDealsCards />
 
         <SuggestedContentCard />
       </div>

@@ -341,15 +341,20 @@ phone gutters, and size the shell to the dynamic viewport. Below desktop width, 
 bottom navigation keeps Home, Deals, Assistant, Notebook, Vault, and Account reachable while the
 full sidebar is hidden. Shared controls retain visible focus outlines and targeted transitions;
 text inputs, textareas and editable text surfaces use a single thin inset line in a muted,
-theme-aware focus color. Composite auth/date/color fields, file-review search, the Home question
-draft and chat composers put the same indicator on the outer surface without a second inner ring.
+theme-aware focus color. Composite auth/date/color fields, file-review search and chat composers
+put the same indicator on the outer surface without a second inner ring.
 Validation colors and forced-color focus remain available; global reduced-motion styles cover
 ordinary animations as well as route transitions. The HTML entry uses Quarry icons and excludes the private application from
 search indexing; it includes an explicit JavaScript-required message for script-disabled browsers.
-The Home-to-Assistant draft travels in router state, initializes the scoped runtime once, and never
-starts a model request until the user sends it. Suggestions fill the Home draft and focus it.
+Home shows responsive active-deal cards from the existing workspace resource above Saved work.
+Cards reuse `WorkspaceCard`, show target company, stage, engagement and expected close, and link
+to the Deal Room with preserved navigation state. Closed and Pencils Down deals are excluded;
+archived deals are already filtered by the workspace provider. Loading skeletons, an empty state
+and the shared error/retry notice keep resource states distinct. Explicit demo mode remains labelled
+by the workspace shell. The Assistant remains available through workspace navigation.
 The saved-work samples expose no file-opening or deal-filter actions because they are not backed
-by those integrations. The profile menu opens above the sidebar identity with a verified name
+by those integrations. Their tabs are labelled Recently Opened files, Files to Review, and Working
+Papers. The profile menu opens above the sidebar identity with a verified name
 and initials avatar, Settings navigation, a Feedback submenu marked coming soon, and session
 logout with pending feedback. Feedback does not submit data. It uses the shared Radix dropdown primitive for keyboard
 navigation, outside dismissal, Escape, positioning, and trigger focus restoration, including when
@@ -436,6 +441,11 @@ global state or query-cache library.
   resource. It lists other accessible non-terminal deals directly, without a heading (excluding Closed and Pencils Down),
   preserves navigation state, and links to the selected deal’s overview route. Its back and collapse
   controls remain separate; an empty menu explains that no other active deals are available.
+  Every shared sidebar uses the same compact 48-pixel profile/tools footer: 28-pixel avatar,
+  12/10-pixel name/subtitle and a 24-pixel West Monroe mark. Its divider is inset 16 pixels,
+  matching the paginated tables; the sidebar bottom inset includes the main panel’s 8-pixel
+  margin and 1-pixel border so its divider aligns with the desktop File review footer. Pagination
+  can grow on narrow screens.
   Collapsing any shared sidebar reduces its rail from 288px to 48px, leaving only the centered
   expand button. Back/navigation, profile and logo/tool controls are hidden from view and keyboard
   navigation until expanded; the flex layout gives the released width to the main inset surface.
@@ -721,7 +731,8 @@ global state or query-cache library.
   document totals. Deal details, resource links and availability remain deal-derived. Capability-
   gated Edit deal and Manage resources actions open the existing dialogs. Scope consumes already
   extracted/persisted key questions, preserves the existing empty
-  state and explicit unanswered messages, and does not trigger extraction. Findings, Open Items,
+  state and explicit unanswered messages, and does not trigger extraction. Wiki appears immediately
+  after Overview as a disabled, coming-soon tab. Findings, Open Items,
   and History remain explicitly disabled until typed backing data and view behavior exist. A
   freshly submitted SOW name
   is carried only in router state, while a validated persisted SharePoint URL is mapped as an
@@ -790,7 +801,7 @@ operational failures.
 | Feature | Implemented behavior | Current limitations |
 | --- | --- | --- |
 | Login/profile | Username/password registration and username-or-email login on both targets; revocable eight-hour sessions | Local-storage session cache is JavaScript-readable; no account recovery or email verification |
-| Hub | A multiline question draft and suggestions open Assistant with an unsent prompt; keyboard-operable saved-work tabs show clearly labeled, read-only sample content | No unified document search or live saved-work catalog; sending remains an explicit action in Assistant |
+| Hub | Active-deal cards open Deal Rooms; keyboard-operable saved-work tabs show clearly labeled, read-only sample content | No unified document search or live saved-work catalog |
 | Deals | Search, compact List/Kanban view picker, sortable/content-sized ReUI table, lazy read-only Kanban with softly tinted lanes, status-ring headers/counts, and compact bordered deal cards with detail chips and close-date/question footers, add-deal flow | Additional view configuration and portfolio-filter controls are deferred; Kanban collapse controls do not yet retain state in the controlled Deals board; current table/Kanban implementation is uncommitted |
 | Deal room | Deal lookup, responsive overview dashboard with labeled sample assessment metrics/planning, deal-derived details/resources, and a Scope key-question list, persisted SOW/fact-sheet/SharePoint/request-list resource links, nested Overview, Deal Activity, Site Visits, File Summary, Scope, Team, and Search documents tabs, ReUI review grids, timeline, activity and selected views; Deliverables keeps only completed and in-progress sections, with a View Templates action opening a dedicated route and large, single-slide API-backed preview carousel; generated previews open a lazy controlled Diligence Canvas editor backed by validated hydrated template JSON; the editor header includes a route-local deliverable name initialized to `Unnamed` that displays as text and becomes an input on double-click or keyboard activation, and the editor exports its current in-memory presentation as a PowerPoint through Quarry’s embedded template engine; each user can delete templates from their private catalog; populated and empty catalogs expose explicit PPTX single-slide and deck imports, with the empty state also accepting a single-slide drop | Editor changes and its deliverable name are route-local and discarded on exit; the name is not connected to the document or exported filename; save and deliverable creation are not implemented; PowerPoint export creates a new file and does not persist editor changes; imported templates without a generated preview remain absent from the preview-only gallery; Findings, Open Items, and History tabs are disabled pending backing contracts; Site Visits calendar edits are session-only; uploaded SOW filename display is not reload-safe; completed/in-progress deliverables have no backing API; several sidebar diligence/synthesis views remain `UnderConstructionView` placeholders |
 | Data room | Shared membership/capabilities, uploaded-file attribution, persisted activity, explicit API search scopes, stored/local tree, empty/error/loading states, PDF/DOCX/XLSX/PPTX/image upload jobs, populated file-review grid, PDF/text preview (including on-demand PDF-rendered Office and image previews), explorer quick-action submitted deal-scoped hybrid search (server opt-in, explicit keyword fallback) with current-document page jumps, and a floating Synthesis Canvas Assistant chat with a previous-chat picker | Review content is partly fixture-derived; Synthesis Canvas shares authenticated deal-linked threads and explicit current-room file references; there is no automatic document retrieval; search has no activatable page target until a preview reports its page count; cross-document navigation and exact in-PDF term highlighting are not implemented; SharePoint connect submission is not implemented |
@@ -798,7 +809,7 @@ operational failures.
 | Summarization APIs | Authenticated upload summary contract in both adapters; retained presentation components | No active product route; arbitrary server-path summaries are disabled |
 | Notebook | Durable authenticated backend API, save jobs, revision protection, atomic Markdown/embedding/PostgreSQL pipeline and web/desktop adapters; native editor with explicit Save, saved-note reload, job feedback and revision conflict handling | Folder organization UI remains deferred; no notebook global search, collaboration, attachments or offline sync |
 | Global Vault | File/folder staging UI | Summary behavior is placeholder |
-| Initiative Vault | Page-embedded ReUI library table without an outer card, with an explicit Sample data label, category counts, local text search, project filtering, result counts, and filter reset; project, practice area, and creator metadata are separate, with unavailable values shown as a dash | Data remains fixture-derived; filters are page-local and do not query the API. Empty categories show no matches; file opening, favorites, and category-specific creation are not implemented |
+| Initiative Vault | Compact page-embedded ReUI library table without an outer card beneath a Workspace library heading, with an explicit Sample data label, scrollable category filters/counts, a combined search/shared-Select toolbar, result counts, and filter reset; project, practice area, and creator metadata are separate, with unavailable values shown as a dash | Data remains fixture-derived; filters are page-local and do not query the API. Empty categories show no matches; category/project changes use the shared interruptible content motion (instant for keyboard/reduced motion). File opening, favorites, and category-specific creation are not implemented |
 | Logs | View/export/clear bounded activity log | Session-local only |
 | Account/profile | Embedded settings with Profile, Integrations (Krisp and Granola), and AI writing style tabs; verified provider-owned profile and session sign-out | Integrations are disconnected UI previews; writing preferences are page-local and do not affect AI; no profile editing or recovery; theme picker remains unavailable |
 
@@ -819,10 +830,12 @@ and Mono files remain retained assets but are not registered or preloaded by the
 Existing type sizes, weights, tabular-number usage, and document/template-specific font choices
 remain intact; PDF signature font configuration is separate.
 The active light palette uses neutral gray surface/hover/border tokens, preserves the slate text
-tokens, and separates deep-navy action fills from text/link interaction colors. Enabled neutral
-buttons share the light-gray hover surface; filled primary actions share the deep-navy action
-tokens. The retained dark palette changes tokens rather than component structure, but is currently
-disabled by `DARK_THEME_ENABLED` in `useThemeMode.tsx`.
+tokens, and uses deep navy for actions and text/link interaction colors. Enabled neutral
+buttons share the light-gray hover surface. Light-mode primary controls and filled actions use
+the same dark-blue token as Chat Send. Shared Radix menus/selects and Base UI select highlights
+use that dark blue with white labels, descriptions, icons and checkmarks; destructive menu
+actions retain their error treatment. The retained dark palette changes tokens rather than
+component structure, but is currently disabled by `DARK_THEME_ENABLED` in `useThemeMode.tsx`.
 
 Deal Resources maps persisted HTTPS SOW, fact-sheet, SharePoint, and request-list URLs to external
 links and keeps each resource icon, title, and availability badge on one horizontal row; only an
@@ -960,15 +973,22 @@ the content hook also cancels when the preference changes. Native animation supp
 These controls are shared by the web and desktop UI; they do not alter the transport boundary.
 
 The Assistant keeps the 40-pixel `WorkspaceHeader` rail and its `Assistant` title, and
-uses Assistant-only Deal Hub and Chat sidebar-view tabs. Chat is initially active and contains the
+uses Assistant-only, text-only Deal Hub and Chat tabs in a connected rounded track with a
+sliding navy pill and white selected text, matching the Data Room sidebar switcher. Chat is initially active and contains the
 persisted previous-chat list plus a New chat action backed by the remote thread runtime; selecting
 a previous chat shows a message-history skeleton until its stored messages load. Deal
 Hub swaps the same sidebar body to the normal home navigation without changing the Assistant URL
 or conversation. `WorkspaceLayout` has a default-preserving fill mode for this route:
 workspace Demo/error notices remain shrinking-safe siblings above one custom thread
-viewport, and only that viewport scrolls. One mounted composer moves from the centered empty view
+viewport, and only that viewport scrolls. The empty view groups a quiet Assistant glyph, welcome
+heading, short description and composer in a responsive 720-pixel column, with file-reference and
+keyboard hints below. New freeform chats omit the detached association label; existing messages
+and deal-linked chats retain a compact association line. Chat scope uses the shared Select in the
+header, and the sidebar New chat action uses a single icon. History loading and errors do not show
+the welcome content. One mounted composer moves from the centered empty view
 to the measured sticky custom thread footer; Motion interpolates the layout change and
-switches immediately under reduced motion. Both this route and the Data Room Assistant panel
+switches immediately for keyboard input and reduced motion, using the shared content timing and
+easing tokens. Both this route and the Data Room Assistant panel
 use the Stealth UI adaptations in `components/stealth/`: a rounded rectangular, auto-growing
 Prompt Input with a separate toolbar and animated Send/Stop control, Message Actions with
 arrow-key toolbar navigation and copy confirmation, a shimmering pending status, and streaming

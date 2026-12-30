@@ -430,7 +430,7 @@ export function FileReviewTable({ files, onSelectFile }: FileReviewTableProps) {
               <DataGridTable />
             </DataGridScrollArea>
           </DataGridContainer>
-          <div className="shrink-0 border-t border-outline-variant/70 px-5 py-3">
+          <div className="mx-4 flex min-h-12 shrink-0 items-center border-t border-outline-variant/70 py-2 sm:py-0">
             <DataGridPagination sizes={[5, 10, 25, 50]} />
           </div>
         </DataGrid>

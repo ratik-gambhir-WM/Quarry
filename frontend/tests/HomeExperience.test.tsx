@@ -3,9 +3,13 @@ import { act, cleanup, render, renderHook, screen } from "@testing-library/react
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { AiSearchCard } from "@/components/hub/cards/AiSearchCard";
+import { ActiveDealsCards } from "@/components/hub/cards/ActiveDealsCards";
+import { workspaceDeals } from "@/fixtures/workspace/portfolio";
 import { SuggestedContentCard } from "@/components/hub/cards/SuggestedContentCard";
 import { useAgentRuntime } from "@/components/chat/AgentRuntime";
+
+const { useWorkspaceMock } = vi.hoisted(() => ({ useWorkspaceMock: vi.fn() }));
+vi.mock("@/app/WorkspaceProvider", () => ({ useWorkspace: useWorkspaceMock }));
 
 afterEach(cleanup);
 
@@ -15,16 +19,45 @@ function Destination() {
 }
 
 describe("Home experience", () => {
-  it("opens a reviewed draft in Assistant, with no empty submission", async () => {
+  it("shows only active deals and opens the selected room with navigation state", async () => {
     const user = userEvent.setup();
-    render(<MemoryRouter initialEntries={["/hub"]}><AiSearchCard suggestions={["Plan a review"]} /><Destination /></MemoryRouter>);
-    expect((screen.getByRole("button", { name: "Open Assistant" }) as HTMLButtonElement).disabled).toBe(true);
-    await user.click(screen.getByRole("button", { name: "Plan a review" }));
-    const input = screen.getByRole("textbox", { name: "Your question" });
-    expect(document.activeElement).toBe(input);
-    expect((input as HTMLTextAreaElement).value).toBe("Plan a review");
-    await user.click(screen.getByRole("button", { name: "Open Assistant" }));
-    expect(screen.getByTestId("destination").textContent).toBe(JSON.stringify({ path: "/hub/assistant", state: { assistantDraft: "Plan a review" } }));
+    const base = workspaceDeals[0];
+    const active = {
+      ...base,
+      room: { ...base.room, id: "active/deal", name: "Project Current" },
+      portfolio: { ...base.portfolio, status: "prepare" as const },
+    };
+    const stopped = { ...base, portfolio: { ...base.portfolio, status: "pencils_down" as const } };
+    const navigationState = { email: "analyst@example.test" };
+    useWorkspaceMock.mockReturnValue({
+      deals: [base, active, stopped],
+      dealsResource: { status: "success", source: "server" },
+      navigationState,
+    });
+    render(<MemoryRouter initialEntries={["/hub"]}><ActiveDealsCards /><Destination /></MemoryRouter>);
+    expect(screen.queryByRole("link", { name: `Open ${base.room.name}` })).toBeNull();
+    expect(screen.getByText("Prepare")).toBeTruthy();
+    expect(screen.getByText("Expected close")).toBeTruthy();
+    await user.tab();
+    expect(document.activeElement).toBe(screen.getByRole("link", { name: /View all deals/ }));
+    await user.tab();
+    expect(document.activeElement).toBe(screen.getByRole("link", { name: "Open Project Current" }));
+    await user.keyboard("{Enter}");
+    expect(screen.getByTestId("destination").textContent).toBe(JSON.stringify({ path: "/hub/deals/active%2Fdeal", state: navigationState }));
+  });
+
+  it("keeps loading, error and empty states distinct", () => {
+    useWorkspaceMock.mockReturnValue({ deals: [], dealsResource: { status: "loading" } });
+    const { rerender } = render(<ActiveDealsCards />, { wrapper: MemoryRouter });
+    expect(screen.getByRole("status", { name: "Loading active deals" })).toBeTruthy();
+    expect(screen.queryByText("No active deals yet")).toBeNull();
+    useWorkspaceMock.mockReturnValue({ deals: [], dealsResource: { status: "error" } });
+    rerender(<ActiveDealsCards />);
+    expect(screen.getByText(/Active deals are unavailable/)).toBeTruthy();
+    expect(screen.queryByText("No active deals yet")).toBeNull();
+    useWorkspaceMock.mockReturnValue({ deals: [], dealsResource: { status: "success", source: "server" } });
+    rerender(<ActiveDealsCards />);
+    expect(screen.getByText("No active deals yet")).toBeTruthy();
   });
 
   it("prefills the runtime once without sending or replacing later edits", () => {
@@ -47,9 +80,10 @@ describe("Home experience", () => {
     render(<SuggestedContentCard />);
     expect(screen.getByText("Sample content")).toBeTruthy();
     expect(screen.queryByRole("button")).toBeNull();
-    screen.getByRole("tab", { name: "Bookmarks" }).focus();
+    expect(screen.getByRole("tab", { name: "Working Papers" })).toBeTruthy();
+    screen.getByRole("tab", { name: "Recently Opened files" }).focus();
     await user.keyboard("{ArrowRight}");
-    expect(screen.getByRole("tab", { name: "Drafts", selected: true })).toBeTruthy();
-    expect(screen.getByRole("tabpanel").getAttribute("aria-labelledby")).toBe(screen.getByRole("tab", { name: "Drafts" }).id);
+    expect(screen.getByRole("tab", { name: "Files to Review", selected: true })).toBeTruthy();
+    expect(screen.getByRole("tabpanel").getAttribute("aria-labelledby")).toBe(screen.getByRole("tab", { name: "Files to Review" }).id);
   });
 });

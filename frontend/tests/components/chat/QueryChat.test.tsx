@@ -79,6 +79,8 @@ describe("QueryChat", () => {
     expect(
       screen.getByRole("heading", { name: "How can I help you today?" }),
     ).toBeTruthy();
+    expect(screen.getByText("Think through a deal, review a document, or explore an idea.")).toBeTruthy();
+    expect(screen.queryByText("Freeform chat")).toBeNull();
     expect(
       screen.getAllByRole("textbox", { name: "Message input" }),
     ).toHaveLength(1);
@@ -315,5 +317,15 @@ describe("QueryChat", () => {
         .querySelector("[data-query-composer-host]")
         ?.getAttribute("data-layout-duration"),
     ).toBe("0");
+  });
+
+  it("keeps keyboard-triggered composer changes immediate", () => {
+    document.documentElement.dataset.motionInput = "keyboard";
+    try {
+      const { container } = render(<QueryChat userEmail="analyst@example.com" />);
+      expect(container.querySelector("[data-query-composer-host]")?.getAttribute("data-layout-duration")).toBe("0");
+    } finally {
+      delete document.documentElement.dataset.motionInput;
+    }
   });
 });

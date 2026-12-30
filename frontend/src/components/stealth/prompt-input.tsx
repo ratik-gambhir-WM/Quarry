@@ -5,6 +5,7 @@ import { motion, useReducedMotion } from "motion/react";
 import { useEffect, useId, useRef, useState } from "react";
 import { cn } from "../../lib/utils";
 import { Button } from "../ui/button";
+import { dur, ease } from "../ui/stealth-date/motion";
 import { CHAT_FILE_ACCEPT } from "../chat/chatAttachments";
 import { isChatModelValid, type ChatModelSelection } from "../chat/chatModel";
 import { AttachmentList } from "./attachment-list";
@@ -54,6 +55,7 @@ export function PromptInput({
 }: PromptInputProps) {
   const area = useRef<HTMLTextAreaElement>(null);
   const reduce = useReducedMotion();
+  const immediateMotion = reduce || document.documentElement.dataset.motionInput === "keyboard";
   const previouslyDisabled = useRef(disabled);
   useEffect(() => {
     if (previouslyDisabled.current && !disabled) area.current?.focus({ preventScroll: true });
@@ -91,13 +93,13 @@ export function PromptInput({
     focus();
   };
   const textClass =
-    "col-start-1 row-start-1 min-w-0 whitespace-pre-wrap px-3.5 pt-3 pb-1 text-[15px] leading-6 [overflow-wrap:anywhere]";
+    "col-start-1 row-start-1 min-w-0 whitespace-pre-wrap px-4 pt-4 pb-2 text-[15px] leading-6 [overflow-wrap:anywhere]";
   const sizeStyle = { minHeight: compact ? 40 : 64, maxHeight: 192 };
 
   return (
     <form
       className={cn(
-        "relative isolate flex w-full flex-col rounded-[16px] border border-outline-variant bg-surface-container-lowest shadow-sm transition-[border-color,box-shadow] duration-150 motion-reduce:transition-none",
+        "relative isolate flex w-full flex-col rounded-[16px] border border-outline-variant/70 bg-surface-container-lowest shadow-[var(--theme-panel-shadow)] transition-[border-color,box-shadow] duration-[var(--motion-content)] focus-within:transition-none motion-reduce:transition-none",
         condensed && "[&>div:last-child]:p-1.5",
       )}
       data-slot="query-composer"
@@ -260,12 +262,12 @@ export function PromptInput({
             }
           }}
           enterKeyHint="send"
-          placeholder="Ask anything…"
+          placeholder="Ask a question or describe a task…"
         />
       </div>
       {notice ? <p id={noticeId} role="alert" className="px-3.5 pt-1 text-xs text-error">{notice}</p> : null}
       <div
-        className="flex items-end justify-between gap-2 p-2"
+        className="flex items-end justify-between gap-2 px-3 pb-3 pt-1"
         data-slot="query-composer-actions"
       >
         <div className="flex shrink-0 items-center gap-1 self-end">
@@ -296,13 +298,13 @@ export function PromptInput({
             <motion.div
               key={generating ? "stop" : "send"}
               initial={
-                reduce ? false : { opacity: 0, y: generating ? -6 : 6, scale: 0.7 }
+                immediateMotion ? false : { opacity: 0, y: generating ? -4 : 4, scale: 0.96 }
               }
               animate={{ opacity: 1, y: 0, scale: 1 }}
               transition={
-                reduce
+                immediateMotion
                   ? { duration: 0 }
-                  : { type: "spring", stiffness: 420, damping: 28 }
+                  : { duration: dur.content, ease: ease.out }
               }
             >
               {generating ? (

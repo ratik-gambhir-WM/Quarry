@@ -80,12 +80,12 @@ export function DataRoomToolsDial() {
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const actionChosen = useRef(false);
   if (!tools) {
-    return <span aria-label="Quarry" role="img"><WestMonroeMark className="h-7 w-7" framed /></span>;
+    return <span aria-label="Quarry" role="img"><WestMonroeMark className="size-6" framed /></span>;
   }
   return (
     <SpeedDial
       label="Data Room tools"
-      icon={<WestMonroeMark className="h-7 w-7" framed />}
+      icon={<WestMonroeMark className="size-6" framed />}
       placement="inline"
       scrim={false}
       triggerRef={triggerRef}

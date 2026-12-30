@@ -157,7 +157,7 @@ function DealsTableState({
             <DataGridTable />
           </DataGridScrollArea>
         </DataGridContainer>
-        <div className="border-t border-outline-variant/70 px-4 py-3">
+        <div className="mx-4 flex min-h-12 items-center border-t border-outline-variant/70 py-2 sm:py-0">
           <DataGridPagination sizes={[5, 10, 25, 50]} />
         </div>
       </DataGrid>
