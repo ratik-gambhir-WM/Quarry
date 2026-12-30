@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { MobileWorkspaceNavigation } from "./MobileWorkspaceNavigation";
+import { WorkspaceSidebarProvider, WorkspaceSidebarToggle, useWorkspaceSidebar } from "./workspaceSidebarState";
 
 type WorkspaceLayoutProps = {
   children: ReactNode;
@@ -37,15 +38,17 @@ export function WorkspaceShell({
   sidebar: ReactNode;
 }) {
   return (
-    <div className="workspace-shell relative flex h-dvh flex-col overflow-hidden text-on-surface">
-      <div className="workspace-shell-content relative z-10 flex min-h-0 flex-1">
-        <div className="contents" data-workspace-primary-sidebar>
-          {sidebar}
+    <WorkspaceSidebarProvider>
+      <div className="workspace-shell relative flex h-dvh flex-col overflow-hidden text-on-surface">
+        <div className="workspace-shell-content relative z-10 flex min-h-0 flex-1">
+          <div className="contents" data-workspace-primary-sidebar>
+            {sidebar}
+          </div>
+          {children}
         </div>
-        {children}
+        <MobileWorkspaceNavigation />
       </div>
-      <MobileWorkspaceNavigation />
-    </div>
+    </WorkspaceSidebarProvider>
   );
 }
 
@@ -60,6 +63,7 @@ export function WorkspaceMain({
   contentMode?: "fill" | "scroll";
   header?: ReactNode;
 }) {
+  const sidebar = useWorkspaceSidebar();
   const resolvedContentClassName =
     contentMode === "fill"
       ? `min-h-0 flex-1 overflow-hidden p-0 ${contentClassName ?? ""}`
@@ -67,8 +71,9 @@ export function WorkspaceMain({
 
   return (
     <main id="main-content" tabIndex={-1} className="workspace-main-surface m-2 flex min-w-0 flex-1 flex-col overflow-hidden lg:ml-0">
-      {header ? (
-        <div className="workspace-main-rail flex min-h-10 shrink-0 items-center border-b px-4 py-1 sm:px-8">
+      {header || sidebar ? (
+        <div className="workspace-main-rail flex min-h-10 shrink-0 items-center gap-3 border-b px-3 py-1 sm:px-4">
+          <WorkspaceSidebarToggle />
           {header}
         </div>
       ) : null}

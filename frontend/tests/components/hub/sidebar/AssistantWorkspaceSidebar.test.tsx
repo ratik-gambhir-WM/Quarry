@@ -4,6 +4,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterAll, beforeAll, afterEach, describe, expect, it, vi } from "vitest";
+import { WorkspaceSidebarProvider, WorkspaceSidebarToggle } from "@/components/hub/workspaceSidebarState";
 import { AssistantWorkspaceSidebar } from "@/components/hub/sidebar/AssistantWorkspaceSidebar";
 import { QueryChatRuntimeProvider } from "@/components/chat/QueryChatRuntimeProvider";
 import { QueryChatThread } from "@/components/chat/QueryChat";
@@ -150,8 +151,11 @@ function LocationProbe() {
 
 function ChatTestRuntime({ children }: { children: React.ReactNode }) {
   return (
-    <QueryChatRuntimeProvider onContextTruncated={vi.fn()} userEmail="">
-      {children}
-    </QueryChatRuntimeProvider>
+    <WorkspaceSidebarProvider>
+      <QueryChatRuntimeProvider onContextTruncated={vi.fn()} userEmail="">
+        {children}
+      </QueryChatRuntimeProvider>
+      <main><WorkspaceSidebarToggle /></main>
+    </WorkspaceSidebarProvider>
   );
 }

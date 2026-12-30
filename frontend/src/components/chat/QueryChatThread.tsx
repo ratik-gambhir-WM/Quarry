@@ -1,9 +1,10 @@
-import { ArrowDown } from "lucide-react";
+import { ArrowDown, Sparkles } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import { memo, useEffect, useRef, useState } from "react";
 import { cn } from "../../lib/utils";
 import { Button } from "../ui/button";
 import { Skeleton } from "../ui/skeleton";
+import { dur, ease } from "../ui/stealth-date/motion";
 import type { AssistantMessage, Message } from "./chatModel";
 import { PromptInput } from "../stealth/prompt-input";
 import { MessageActions } from "../stealth/message-actions";
@@ -31,6 +32,8 @@ export function QueryChatThread({
   const viewportRef = useRef<HTMLDivElement>(null);
   const [isNearBottom, setIsNearBottom] = useState(true);
   const isEmpty = state.messages.length === 0;
+  const showWelcome = isEmpty && !state.isThreadLoading && !state.threadLoadError;
+  const dealId = state.threads.find((thread) => thread.threadId === state.selectedThreadId)?.dealId ?? state.scopeDealId;
 
   useEffect(() => {
     const viewport = viewportRef.current;
@@ -39,12 +42,11 @@ export function QueryChatThread({
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <p className="px-4 py-1 text-center text-xs text-muted-foreground">
-        {(state.threads.find((t) => t.threadId === state.selectedThreadId)
-          ?.dealId ?? state.scopeDealId)
-          ? `Deal chat · ${state.threads.find((t) => t.threadId === state.selectedThreadId)?.dealId ?? state.scopeDealId}`
-          : "Freeform chat"}
-      </p>
+      {dealId || !isEmpty ? (
+        <p className="mx-auto w-full max-w-3xl px-4 pt-3 text-[11px] leading-5 text-muted sm:px-7">
+          {dealId ? `Deal chat · ${dealId}` : "Freeform chat"}
+        </p>
+      ) : null}
       <div
         className="workspace-scrollbar-hidden relative flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto"
         data-slot="query-thread-viewport"
@@ -59,10 +61,11 @@ export function QueryChatThread({
         <div
           className={cn(
             "mx-auto flex w-full max-w-3xl flex-1 flex-col px-4 pt-4 sm:px-7",
-            isEmpty && "justify-center pb-[12vh]",
+            isEmpty && "justify-center pb-8 sm:pb-[8vh]",
+            isEmpty && !floatingPanel && "max-w-[720px]",
           )}
         >
-          {isEmpty ? <ThreadWelcome /> : null}
+          {showWelcome ? <ThreadWelcome condensed={floatingPanel} /> : null}
           <div
             className="mb-8 flex flex-col gap-7 empty:hidden"
             data-slot="query-message-group"
@@ -112,13 +115,18 @@ export function QueryChatThread({
               layout
               layoutId="query-chat-composer"
               transition={
-                shouldReduceMotion
+                shouldReduceMotion || document.documentElement.dataset.motionInput === "keyboard"
                   ? { duration: 0 }
-                  : { duration: 0.22, ease: "easeOut" }
+                  : { duration: dur.content, ease: ease.out }
               }
             >
               <ComposerBar compact={!isEmpty} condensed={floatingPanel} />
             </motion.div>
+            {showWelcome && !floatingPanel ? (
+              <p className="px-2 text-center text-[11px] leading-5 text-muted">
+                Use @ to reference a file<span className="hidden sm:inline"> · Shift + Enter for a new line</span>
+              </p>
+            ) : null}
           </div>
         </div>
       </div>
@@ -126,12 +134,22 @@ export function QueryChatThread({
   );
 }
 
-function ThreadWelcome() {
+function ThreadWelcome({ condensed }: { condensed: boolean }) {
   return (
-    <div className="mb-6 text-center">
-      <h2 className="text-xl font-semibold tracking-[-0.02em] text-text-main sm:text-2xl">
+    <div className={cn("mb-7 flex flex-col items-center text-center", condensed && "mb-5")}>
+      {!condensed ? (
+        <span aria-hidden="true" className="mb-5 grid size-11 place-items-center rounded-2xl border border-outline-variant/60 bg-surface-container-lowest text-muted shadow-sm">
+          <Sparkles className="size-5" />
+        </span>
+      ) : null}
+      <h2 className={cn("text-[24px] font-normal leading-tight tracking-[-0.025em] text-on-surface sm:text-[28px]", condensed && "text-xl sm:text-xl")}>
         How can I help you today?
       </h2>
+      {!condensed ? (
+        <p className="mt-3 w-full max-w-[420px] text-[13px] leading-6 text-muted">
+          Think through a deal, review a document, or explore an idea.
+        </p>
+      ) : null}
     </div>
   );
 }

@@ -254,7 +254,7 @@ export function SelectPopup({
             <motion.div
               aria-hidden
               style={{ y, height, opacity }}
-              className="pointer-events-none absolute inset-x-1 top-0 rounded-lg bg-outline-variant"
+              className="pointer-events-none absolute inset-x-1 top-0 rounded-lg bg-accent"
             />
             {children}
           </SelectPrimitive.List>
@@ -380,7 +380,7 @@ export function SelectItem({
       className={cn(
         "relative z-[1] flex cursor-default scroll-my-1 items-center gap-2 rounded-lg pr-2 pl-2 text-[13px] text-on-surface outline-none select-none",
         description ? "min-h-11 py-1.5" : "h-8 pointer-coarse:h-10",
-        "data-disabled:text-muted data-disabled:[&_span]:text-muted",
+        "data-highlighted:text-accent-foreground data-highlighted:**:text-accent-foreground data-disabled:text-muted data-disabled:[&_span]:text-muted",
         className,
       )}
       {...rest}

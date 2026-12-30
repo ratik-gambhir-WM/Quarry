@@ -14,7 +14,7 @@ import {
 } from "../../ui/dropdown-menu";
 import { HomeWorkspaceSidebarNavigation } from "./HomeWorkspaceSidebar";
 import { SidebarFrame } from "./SidebarFrame";
-import { SidebarIcon } from "./SidebarIcon";
+import { TabsIndicator } from "../../ui/tabs";
 import {
   useAgentRuntimeContext,
   useThreadRuntimeState,
@@ -77,20 +77,22 @@ export function AssistantWorkspaceSidebar({
       headerContent={
         <div
           aria-label="Assistant sidebar views"
-          className="flex min-w-0 items-center gap-1"
+          className="relative mx-auto grid h-7 w-48 max-w-full grid-cols-2 rounded-full border border-outline-variant bg-sidebar-selected p-0.5"
           onKeyDown={handleTabKeyDown}
           role="tablist"
         >
+          <TabsIndicator
+            className="inset-y-0.5 left-0.5 w-[calc((100%-0.25rem)/2)] rounded-full"
+            style={{ transform: activeView === "chat" ? "translateX(100%)" : "translateX(0)" }}
+          />
           <AssistantTab
             activeView={activeView}
-            icon="home"
             label="Deal Hub"
             onSelect={setActiveView}
             view="deal-hub"
           />
           <AssistantTab
             activeView={activeView}
-            icon="sparkles"
             label="Chat"
             onSelect={setActiveView}
             view="chat"
@@ -124,13 +126,11 @@ export function AssistantWorkspaceSidebar({
 
 function AssistantTab({
   activeView,
-  icon,
   label,
   onSelect,
   view,
 }: {
   activeView: AssistantSidebarView;
-  icon: "home" | "sparkles";
   label: string;
   onSelect: (view: AssistantSidebarView) => void;
   view: AssistantSidebarView;
@@ -141,10 +141,10 @@ function AssistantTab({
     <button
       aria-controls="assistant-sidebar-panel"
       aria-selected={selected}
-      className={`flex min-w-0 items-center gap-2 rounded-xl px-2.5 py-2 text-[13px] font-medium leading-4 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-fixed ${
+      className={`quarry-sidebar-motion relative z-10 flex h-full min-w-0 items-center justify-center rounded-full px-2 text-[12px] font-normal leading-4 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset motion-reduce:transition-none ${
         selected
-          ? "bg-sidebar-selected text-sidebar-active"
-          : "text-sidebar-muted hover:bg-sidebar-hover hover:text-sidebar-active"
+          ? "text-on-primary-container"
+          : "text-sidebar-muted [@media(hover:hover)]:hover:bg-sidebar-hover [@media(hover:hover)]:hover:text-sidebar-active active:bg-sidebar-hover"
       }`}
       id={`assistant-${view}-tab`}
       data-view={view}
@@ -153,7 +153,6 @@ function AssistantTab({
       tabIndex={selected ? 0 : -1}
       type="button"
     >
-      <SidebarIcon className="h-4 w-4 shrink-0" name={icon} />
       <span className="truncate">{label}</span>
     </button>
   );
@@ -186,7 +185,7 @@ function ChatSidebarContent({ collapsed }: { collapsed: boolean }) {
     <div className="space-y-3">
       <button
         aria-label="New chat"
-        className={`group flex w-full items-center rounded-xl py-2.5 text-left text-[14px] font-medium text-sidebar-active transition hover:bg-sidebar-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-fixed ${
+        className={`group flex w-full items-center rounded-xl border border-outline-variant/60 bg-sidebar-selected py-2.5 text-left text-[13px] font-medium text-sidebar-active transition-colors [@media(hover:hover)]:hover:bg-sidebar-hover active:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-fixed motion-reduce:transition-none ${
           collapsed ? "justify-center px-0" : "gap-3 px-3"
         }`}
         onClick={() => runtime.newChat()}
@@ -200,10 +199,6 @@ function ChatSidebarContent({ collapsed }: { collapsed: boolean }) {
         {collapsed ? null : (
           <>
             <span className="min-w-0 flex-1 truncate">New chat</span>
-            <Icon
-              className="h-5 w-5 shrink-0 text-sidebar-muted transition group-hover:text-sidebar-active"
-              name="plusCircle"
-            />
           </>
         )}
       </button>

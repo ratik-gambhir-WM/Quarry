@@ -5,6 +5,7 @@ import { QueryChatThread } from "../components/chat/QueryChat";
 import { QueryChatRuntimeProvider } from "../components/chat/QueryChatRuntimeProvider";
 import { WorkspaceHeader } from "../components/hub/WorkspaceHeader";
 import { WorkspaceHomeShell } from "../components/hub/WorkspaceHomeShell";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
 
 export function Assistant() {
   const [scope, setScope] = useState<"all" | "freeform">("all");
@@ -27,24 +28,23 @@ export function Assistant() {
         activeHomeSection="assistant"
         contentMode="fill"
         header={
-          <>
-            <WorkspaceHeader title="Assistant" />
-            <label className="flex shrink-0 items-center gap-2 text-[12px] text-muted">
-              <span className="sr-only sm:not-sr-only">Chat scope</span>
-              <select
-                className="h-8 max-w-40 rounded-lg border border-border bg-surface-container-lowest px-2 text-[16px] text-text-main sm:text-[13px]"
+          <WorkspaceHeader
+            title="Assistant"
+            actions={
+              <Select
                 value={scope}
-                onChange={(e) =>
-                  setScope(
-                    e.currentTarget.value === "freeform" ? "freeform" : "all",
-                  )
-                }
+                onValueChange={(value) => setScope(value === "freeform" ? "freeform" : "all")}
               >
-                <option value="all">All chats</option>
-                <option value="freeform">Freeform chats</option>
-              </select>
-            </label>
-          </>
+                <SelectTrigger aria-label="Chat scope" className="h-8 gap-2 border-transparent px-3 text-[12px] text-muted [@media(hover:hover)]:hover:bg-surface-container-high">
+                  <SelectValue>{scope === "all" ? "All chats" : "Freeform chats"}</SelectValue>
+                </SelectTrigger>
+                <SelectContent align="end" position="popper">
+                  <SelectItem value="all">All chats</SelectItem>
+                  <SelectItem value="freeform">Freeform chats</SelectItem>
+                </SelectContent>
+              </Select>
+            }
+          />
         }
         sidebarMode="assistant"
       >

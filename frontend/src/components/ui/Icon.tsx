@@ -1,3 +1,4 @@
+import { SidebarCollapseIcon } from "./SidebarCollapseIcon";
 type IconName =
   | "arrowLeft"
   | "arrowRight"
@@ -194,19 +195,7 @@ export function Icon({ className = "h-5 w-5", name }: IconProps) {
         </svg>
       );
     case "sidebar":
-      return (
-        <svg aria-hidden="true" className={className} viewBox="0 0 24 24">
-          <rect
-            className={iconClassName}
-            height="16"
-            rx="2.5"
-            width="18"
-            x="3"
-            y="4"
-          />
-          <path className={iconClassName} d="M15 4v16M10.5 9 7.5 12l3 3" />
-        </svg>
-      );
+      return <SidebarCollapseIcon className={className} />;
     case "checkCircle":
       return (
         <svg aria-hidden="true" className={className} viewBox="0 0 24 24">

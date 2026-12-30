@@ -1,182 +1,175 @@
 # File permanent deletion plan
 
-Historical design input. PostgreSQL with pgvector now owns all product persistence and search.
-Use [the current architecture](../docs/ARCHITECTURE.md) for implemented behavior; removed graph
-operations and maintenance instructions below are historical, not executable rollout guidance.
+Written 2026-11-06. Revised 2026-12-29 against `main` at `669490c`. Status: proposed; not implemented.
 
-Date: 2026-11-06. Status: proposed; not implemented.
-
-This document records the agreed planning direction. Saving it changes no runtime behavior,
-schema, API, or stored data. [Architecture](../docs/ARCHITECTURE.md) describes the implemented
-product; this plan is a design input. Preserve the existing uncommitted work.
+This is a design input. [Architecture](../docs/ARCHITECTURE.md) describes implemented behavior.
+The revision replaces the original SQLite and graph-store design: PostgreSQL now holds all file
+content and search data, so one transaction can delete a file completely.
 
 ## 1. Outcome and scope
 
-Add permanent deletion of one uploaded Quarry file, identified by `deal_id` and `file_id`.
-Remove all of its versions, original bytes, recovery data, search text, embeddings, and graph
-relationships from active SQLite and legacy storage. A temporary cleanup phase is permitted;
-there is no trash or restore operation in this feature.
+Let a deal owner or manager permanently delete one uploaded file from a deal, identified by
+`deal_id` and `file_id`. There is no trash or restore.
 
-SQLite and legacy storage cannot commit one transaction together. Use a durable cleanup job so SQLite
-content can be deleted first and legacy storage cleanup can finish after an outage or backend restart.
-Do not report completion while either store still holds the targeted application records.
-
-| Store or surface | Deletion scope |
+| Deleted | How |
 | --- | --- |
-| SQLite | The logical file, every version and blob, deduplication claims, identity manifests, chunk identities, image recovery snapshots, and file-specific activity references. |
-| legacy storage | Every matching `QuarryFile`, `FileVersion`, and `FileChunk`, all generations, unpublished partial writes, incident relationships, and associated vector/text index entries. |
-| Runtime state | Related ingestion jobs and retained events, preview work and caches, selected-file state, browser preview bytes/object URLs, and related route-local state. |
+| File, versions and original bytes | Delete the `quarry_files` row; foreign keys cascade |
+| Current-content claim, identity manifest, chunk identities, search text, embeddings and image recovery | Same cascade |
+| Upload jobs for the file, including input bytes and results | Explicit delete from `document_jobs` |
+| Retained content-to-file identity | Explicit delete from `document_input_identities` |
+| "Document uploaded" activity for the file's versions | Explicit delete from `deal_activity_events` |
+| Cached previews | Clear the in-memory preview cache after commit |
 
-Preserve the deal, memberships, unrelated files, templates, notebooks, chats, and other deals'
-copies of identical content. File deletion does not delete the source file on the user's computer
-or remove independent backups. Logical record deletion does not promise immediate forensic
-erasure of database pages, write-ahead logs, or underlying storage remnants; backup retention
-and any stronger erasure requirement need a separate operational policy.
+**Decided 2026-12-29:** add one deal activity entry recording the deleted file's name, who deleted it
+and when. Everyone who can read the deal can see it, and it stays until the deal is deleted. It holds
+no file ID, content or content hash.
 
-## 2. Current implementation anchors
+Keep the deal, memberships, other files, templates, notebooks, chats, and identical files in other
+deals. Existing chat messages may still contain text derived from the file. Deletion does not
+affect the user's original file, downloaded copies, backups, or anything a provider has retained,
+and it does not promise forensic erasure of database storage.
 
-- [SQLite document store](../backend/src/domains/documents/store/sqlite.rs) owns canonical
-  files, versions, blobs, and current-content claims.
-- [Identity manifests](../backend/src/domains/documents/store/identity.rs) retain immutable
-  version/chunk identities independently of legacy storage.
-- [Migrations](../backend/src/app/migrations.rs) own the shared schema, currently marker 17,
-  and the existing foreign-key cascades. Coordinate the next additive marker at implementation time.
-- [Ingestion](../backend/src/domains/documents/ingestion/service.rs) uses process-local
-  per-attachment locks. [Document jobs](../backend/src/domains/documents/ingestion/job_service.rs)
-  are in memory and cannot serve as the durable deletion queue.
-- [Graph repository](../backend/src/domains/documents/graph/repository.rs) and
-  [writer](../backend/src/domains/documents/graph/writer.rs) own document projection operations.
-- [Stored-document viewing](../backend/src/domains/documents/viewing/service.rs) owns the
-  bounded in-memory preview cache. Its current cache key does not contain the file identity.
-- [Membership policy](../backend/src/domains/memberships/model.rs) defines server-verified
-  deal roles. Owners and managers are the proposed actors allowed to delete files.
+## 2. Current implementation
 
-The retained deal-deletion proposal is broader than this feature and contains historical
-assumptions. Re-check current code and canonical architecture instead of implementing its older
-schema, authentication, or graph-scope descriptions.
+- [Document store](../backend/src/domains/documents/store/repository.rs) owns files, versions,
+  blobs and the single transaction that publishes a processed document.
+- [Schema](../backend/src/app/schema.sql) already cascades from `quarry_files` through versions to
+  blobs, manifests, chunk identities, chunks and image recovery. `document_jobs` and
+  `document_input_identities` hold a `file_id` without a foreign key, so they do not cascade.
+- [Document jobs](../backend/src/domains/documents/ingestion/job_repository.rs) are durable.
+  Workers hold a claim token that is checked again inside the publishing transaction.
+- [Document viewing](../backend/src/domains/documents/viewing/service.rs) has a bounded in-memory
+  preview cache. Its key is based on content, not file ID, and `evict_previews` clears all of it.
+- [Membership policy](../backend/src/domains/memberships/model.rs) grants `Edit` to owners and
+  managers of deals that are not archived.
+- [Deal deletion](../backend/src/domains/deals/deletion/service.rs) is a separate, durable
+  background workflow. File deletion does not need one.
 
-## 3. Deletion workflow
+## 3. API and authorization
 
-### 3.1 Accept and authorize
+Add `DELETE /api/v1/deals/{deal_id}/documents/{file_id}`.
 
-Add a server-backed **Delete permanently** action for uploaded files in the Data Room. Confirm
-the selected filename and explain that all saved versions will be removed.
+- Return `204` once the deletion has committed.
+- Return `404` if the file does not exist in that deal. This includes a repeated request after a
+  successful deletion.
+- **Decided 2026-12-29:** owners and managers can delete files. Contributors cannot, even for files
+  they uploaded. Require the `Edit` capability, which matches this rule. Add this path to the
+  [auth boundary](../backend/src/app/http/auth.rs), which rejects unrecognized deal routes, and
+  check the capability again inside the transaction.
+- **Decided 2026-12-29:** files in archived deals cannot be deleted individually. `Edit` already
+  enforces this. Owners can still delete the whole archived deal.
+- Validate both IDs in the handler. Take the user from the verified session.
 
-Proposed API:
+No operation ID, status endpoint or background worker is needed. No revision parameter is proposed
+because `quarry_files` has no revision column and deletion covers every version.
 
-- `DELETE /api/v1/deals/{deal_id}/documents/{file_id}` accepts deletion and returns `202` with
-  an operation ID when cleanup remains pending.
-- Add an authenticated operation-status endpoint for the UI to track pending, retrying, and
-  completed cleanup.
-- Repeated requests must be idempotent. Resolve an existing pending operation before treating
-  a missing canonical file as already deleted.
+## 4. Deletion transaction
 
-Validate transport inputs in the handler. Verify the authenticated actor's owner/manager policy
-and the exact deal/file relationship server-side. Do not authorize by filename, job title,
-caller-provided identity, or a client-side button state.
+Add one method to the document store. In a single transaction:
 
-### 3.2 Prevent late writes
+1. Take the existing document-admission lock. This prevents a concurrent upload of the same
+   content from being accepted against the old file ID.
+2. Take the deal lifecycle guard in `Share` mode, as other document writes do, and require `Edit`.
+3. Lock the matching `quarry_files` row for update. Return not found if it is missing, belongs to
+   another deal, or has `deleted_at` set.
+4. Read the file's display name and version IDs.
+5. Delete `document_uploaded` activity in this deal whose target is one of those versions.
+6. Delete every `document_jobs` row for this deal and file, whichever user started it.
+7. Delete the `document_input_identities` row for this deal and file.
+8. Delete the `quarry_files` row and let the cascades remove the rest.
+9. Add the `document_deleted` activity entry with the user and file name, and no target ID.
 
-Coordinate deletion with ingestion, publication, and preview generation before removing data:
+Keep this lock order: admission, deal guard, file, jobs. It matches the existing upload paths and
+avoids deadlocks. The admission lock helper is private to the job repository today; share it rather
+than copying it. Any failure rolls back the whole deletion.
 
-1. Acquire the shared ingestion/deletion coordination boundary for the attachment.
-2. Persist a deletion fence and prevent new work from targeting the old file identity.
-3. Cancel or drain related running and queued work, including already-prepared graph writes.
-4. Prevent late callbacks from recreating SQLite records, republishing chunks, or repopulating caches.
-5. Reject same-content re-upload within the deal while deletion is pending. Permit an intentional
-   fresh upload after completion, with a new logical file identity.
+After commit, call `evict_previews`.
 
-Extend the existing local locking with durable state; a process-local mutex alone is insufficient
-for restart recovery. Keep this within the supported single-host architecture and do not claim
-multi-instance coordination without implementing and testing it.
+### Concurrent work
 
-### 3.3 Delete canonical SQLite content atomically
+- **Upload being processed:** deleting its job invalidates the claim. The worker may finish its
+  current provider call, but its publishing transaction then fails and rolls back.
+- **Open upload progress stream:** the stream ends without a final event because the job is gone.
+  The client already reports this as a connection error; confirm the message makes sense here.
+- **Same file uploaded again:** once deletion commits, the upload gets a new file ID.
+- **Preview being generated:** it can finish and add an entry to the preview cache after eviction.
+  The entry cannot be reached through the deleted file, and is removed by normal cache limits, the
+  next eviction or a restart. Accept this unless immediate removal from memory is required.
+- **Deal deletion or access change:** these take the deal guard in `Update` mode, so they cannot
+  overlap with the file deletion transaction.
 
-In one transaction, capture the exact cleanup scope in a durable deletion job and remove:
+## 5. Client changes
 
-- `quarry_files` for the selected file.
-- All corresponding `quarry_file_versions` and `quarry_file_blobs`.
-- `quarry_current_content` claims for those identities.
-- `document_identity_manifests` and `document_chunk_identities`, including retained generations.
-- `document_image_recovery` snapshots.
-- File/version-specific references in `deal_activity_events`.
+- Add `deleteDealDocument(dealId, fileId)` to
+  [quarryApi.ts](../frontend/src/contracts/quarryApi.ts), the
+  [web documents client](../frontend/src/api/http/documents.ts) and the
+  [desktop adapter](../frontend/src/api/tauriQuarryApi.ts).
+- Use the existing desktop DELETE relay. It accepts this path and expects `204`, so no new Tauri
+  command is expected.
+- Add **Delete permanently** for stored files in the Data Room. Hide it for local-folder files and
+  for users without the `edit` capability; the server remains the authority.
+- Confirm with the existing alert dialog. Name the file and say that all saved versions are removed
+  for everyone and cannot be restored. Do not require typing a phrase.
+- Prevent duplicate submissions. Keep the dialog open with an error and a retry if the request
+  fails. After an uncertain failure, treat `404` on retry as already deleted.
+- On success, close the document's tab, which drops its cached preview and text, then reload the
+  stored file list. Clear matching search results and unsent chat references to the file.
+- Restore focus to a sensible remaining control and announce the result.
+- Add a nullable `targetName` to `DealActivityEvent` in
+  [dealMemberships.ts](../frontend/src/contracts/dealMemberships.ts), and show the file name for
+  deletion entries in [DealActivity](../frontend/src/components/deal-room/DealActivity.tsx). The
+  existing icon color rules already treat `_deleted` as a removal.
 
-Use the existing SQL builder, bound parameters, and validated foreign-key cascades. Verify
-dependent rows are gone before committing. The cleanup job must not cascade away with the file.
-It may temporarily retain only the scope, identifiers, and fencing/retry metadata needed to
-finish deletion; do not copy filenames, document contents, blobs, or vectors into it.
+A chat request that still references a deleted file already returns a clear "no longer available"
+error.
 
-If a generic deletion audit event is retained, define that explicitly in the migration and keep
-it free of the deleted file's name, identifiers, hash, or content.
+## 6. Data and rollout
 
-### 3.4 Purge legacy storage
+The deletion entry needs a schema change:
 
-The worker removes every document node belonging to the captured deal/file identity, including
-all versions and index generations. Find partial and orphaned nodes directly by their properties;
-cleanup must not depend solely on traversing published version edges.
+- Add `document_deleted` to the allowed kinds in `deal_activity_events`.
+- Add a nullable `target_name` column for the deleted file's name. Existing kinds leave it empty.
+- Extend the shared activity helper and the activity response in
+  [memberships](../backend/src/domains/memberships/repository.rs) to write and return it.
+- Raise the schema version in [migrations](../backend/src/app/migrations.rs) and update its tests.
+  The version is 6 today; use the next number available when this is implemented.
 
-Delete the associated relationships and ensure vector/text index entries are removed through
-the supported legacy storage deletion behavior. Keep cleanup bounded and idempotent. Never delete by
-filename or content hash alone, drop shared index definitions, or run the retired graph maintenance utilities.
+**Decided 2026-12-29:** existing Quarry databases may be reset for this change. Quarry will not start
+against the older schema, and `reset_postgres --confirm-reset` permanently deletes product data. No
+data-preserving migration is needed. Run the reset only at rollout; it has not been run. If this
+ships together with Linear issue RAT-14, which also changes the schema, use one version change and
+one reset for both.
 
-Use the existing process-serialized, durability-acknowledged writer boundary. Reconcile an
-ambiguous write outcome by verification; do not add generic transport retries. Retry safe cleanup
-phases with bounded backoff. Persist attempts and progress so startup resumes pending operations.
+No new configuration is needed.
 
-### 3.5 Verify and complete
+Orphan cleanup from the original plan is no longer needed. Quarry does not read the retired graph
+stores, and deleting those stores needs separate authorization.
 
-Completion requires:
+If the Granola import in Linear issue RAT-14 lands first, deleting an imported file must allow that
+note to be imported again.
 
-- No targeted canonical file, version, blob, claim, identity, recovery, or activity-reference rows.
-- No matching legacy storage file/version/chunk nodes, relationships, or searchable vector/text entries.
-- Related runtime jobs, retained results, and preview caches evicted, with late writes fenced.
+## 7. Verification
 
-Clear browser-selected-file state, rendered preview data, object URLs, and search/list caches.
-Provide explicit invalidation hooks for connected consumers. Copies already downloaded or held
-by disconnected clients cannot be retracted by this API.
+Use the isolated PostgreSQL test database, never local product data.
 
-Remove the cleanup identifiers after verified completion. If status polling requires a brief
-completion receipt, retain only content-free operation/status and authorization metadata with
-an explicit expiry. Show **Deleted** only after verification. Otherwise show **Deletion pending**
-or **Retrying deletion** while the durable worker continues; never present partial cleanup as success.
+- Owners and managers can delete; contributors, viewers, non-members and archived deals are refused.
+- A file ID from another deal returns `404` and nothing is deleted.
+- No rows remain for the file in any table listed in section 1, and it no longer appears in lists,
+  previews or search.
+- An identical file in another deal is unaffected.
+- A successful deletion adds exactly one activity entry with the correct user, time and file name. A
+  refused, repeated or rolled-back deletion adds none.
+- Existing activity entries still load, with no `targetName` value.
+- A failure partway through rolls back everything.
+- A queued or running job for the file cannot bring it back.
+- A concurrent upload of the same content either finishes before deletion and is removed, or gets a
+  new file ID.
+- Deleting twice returns `204`, then `404`. Uploading the same content again works.
+- Access revoked before the transaction starts prevents deletion.
+- Web and desktop adapters send the same request and handle `204`, `403`, `404` and failures.
+- The dialog's pending, error, retry, success, keyboard and focus behavior works, and an open preview
+  of the deleted file closes.
 
-## 4. Implementation boundaries
-
-- Add an additive SQLite migration for the durable cleanup/fencing state and its invariants.
-- Keep transport validation in the Axum handler, orchestration in a deletion service, SQLite
-  mutation in a repository, and graph cleanup in the document graph owner.
-- Assemble the worker and shared collaborators in bootstrap; do not construct clients or read
-  ambient configuration from services/repositories.
-- Extend `QuarryApi`, the web adapter, desktop adapter, and Tauri path/transport policy together.
-  The existing desktop DELETE relay expects `204`; add typed handling for the proposed `202`
-  JSON response without breaking existing deletion operations.
-- Add the Data Room action with confirmation, pending/error/retry states, keyboard support,
-  focus restoration, and clear completion feedback.
-- Update canonical architecture and recovery documentation when implementation lands.
-
-## 5. Existing orphan cleanup
-
-Include a reviewed one-time cleanup path for graph records already orphaned by earlier
-SQLite-only removal. Establish canonical absence and prevent concurrent publication before
-deleting each exact graph identity. Preserve unrelated graph records and templates. Do not
-interpret this plan as authorization to run that maintenance now.
-
-## 6. Verification and acceptance criteria
-
-Use temporary SQLite databases and an explicitly disposable, disk-backed legacy storage instance.
-
-- Authorization rejects viewers/contributors and cross-deal file IDs.
-- Every version/generation and partial projection is removed; another deal's identical file survives.
-- A failure before the SQLite commit rolls back both content removal and job creation.
-- A legacy storage outage after the commit leaves a durable pending job and no servable canonical file.
-- Restart between stages resumes cleanup; unknown write outcomes are reconciled safely.
-- Repeated DELETE requests converge without duplicate jobs or accidental wider deletion.
-- Concurrent upload, indexing, preview generation, and deletion cannot resurrect the file.
-- A fresh same-content upload succeeds after deletion completes and is protected from old cleanup.
-- Cache invalidation and UI confirmation, pending, retry, completion, and focus behavior work.
-- Cleanup identifiers expire or are removed according to the completion contract.
-
-Run focused repository/service/route/adapter tests, then the affected frontend, Axum, and Tauri
-gates from the repository verification guide. Never verify against valuable local data or use a
-development reset as part of this feature. Inspect the final diff and update architecture/recovery
-documentation before handoff.
+Run the focused tests, then the full backend, frontend and Tauri checks in the
+[agent guide](../AGENTS.md). Update the route table, permissions and feature status in
+[Architecture](../docs/ARCHITECTURE.md) when this is implemented.

@@ -35,11 +35,13 @@ import {
 import { cn } from "../../lib/utils";
 import { formatFileSize, formatShortUtcDate } from "../../lib/formatters";
 import { Button } from "../ui/button";
+import { WorkspaceSidebarToggle } from "../hub/workspaceSidebarState";
 import { Input } from "../ui/input";
 
 type FileReviewTableProps = {
   files: readonly DataRoomFileEntry[];
   onSelectFile: (file: DataRoomTreeNode) => void;
+  showSidebarToggle?: boolean;
 };
 
 type StatusFilter = "All" | FileReviewStatus;
@@ -62,7 +64,7 @@ const reviewTableClassNames = {
   headerSticky: "sticky top-0 z-40 bg-[var(--theme-workspace-surface)]",
 };
 
-export function FileReviewTable({ files, onSelectFile }: FileReviewTableProps) {
+export function FileReviewTable({ files, onSelectFile, showSidebarToggle = true }: FileReviewTableProps) {
   const rows = useMemo(
     () => buildFileReviewRows(files, illustrativeFileReviewSummaries),
     [files],
@@ -275,7 +277,8 @@ export function FileReviewTable({ files, onSelectFile }: FileReviewTableProps) {
 
   return (
     <section className="file-review-table glass-panel workspace-pane relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-none border-y-0">
-      <header className="flex h-12 shrink-0 items-center gap-4 border-b border-outline-variant bg-[var(--theme-workspace-surface)] px-5">
+      <header className="flex h-12 shrink-0 items-center gap-4 border-b border-outline-variant bg-[var(--theme-workspace-surface)] px-4">
+        {showSidebarToggle ? <WorkspaceSidebarToggle /> : null}
         <h1 className="min-w-0 flex-1 truncate text-[1rem] font-bold text-text-main [font-family:var(--font-heading)]">
           File review
         </h1>
@@ -430,7 +433,7 @@ export function FileReviewTable({ files, onSelectFile }: FileReviewTableProps) {
               <DataGridTable />
             </DataGridScrollArea>
           </DataGridContainer>
-          <div className="shrink-0 border-t border-outline-variant/70 px-5 py-3">
+          <div className="mx-4 flex min-h-12 shrink-0 items-center border-t border-outline-variant/70 py-2 sm:py-0">
             <DataGridPagination sizes={[5, 10, 25, 50]} />
           </div>
         </DataGrid>

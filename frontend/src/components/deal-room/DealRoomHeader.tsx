@@ -3,6 +3,7 @@ import { Tabs, TabsList, TabsTrigger } from "../ui/tabs";
 
 export type DealRoomOverviewSection =
   | "overview"
+  | "wiki"
   | "activity"
   | "file-summary"
   | "scope"
@@ -23,6 +24,7 @@ const sections: ReadonlyArray<{
   value: DealRoomOverviewSection;
 }> = [
   { enabled: true, label: "Overview", value: "overview" },
+  { enabled: false, label: "Wiki", value: "wiki" },
   { enabled: true, label: "Deal Activity", value: "activity" },
   { enabled: true, label: "Site Visits", value: "site-visits" },
   { enabled: true, label: "File Summary", value: "file-summary" },

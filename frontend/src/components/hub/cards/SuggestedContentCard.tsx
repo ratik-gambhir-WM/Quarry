@@ -6,6 +6,11 @@ import { Icon } from "../../ui/Icon";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../ui/tabs";
 
 const tabs: SuggestedContentTab[] = ["Bookmarks", "Drafts", "Global Variables"];
+const tabLabels: Record<SuggestedContentTab, string> = {
+  Bookmarks: "Recently Opened files",
+  Drafts: "Files to Review",
+  "Global Variables": "Working Papers",
+};
 
 export function SuggestedContentCard() {
   return (
@@ -14,12 +19,12 @@ export function SuggestedContentCard() {
         <h2 id="saved-work-title" className="text-[15px] font-medium text-on-surface">Saved work</h2>
         <span className="rounded-md bg-surface-container-high px-2 py-1 text-[12px] text-muted">Sample content</span>
       </div>
-      <p className="text-[13px] leading-5 text-muted">Preview bookmarks and drafts. These examples aren’t connected to your files.</p>
+      <p className="text-[13px] leading-5 text-muted">Preview sample files and working papers. These examples aren’t connected to your files.</p>
       <Tabs defaultValue="Bookmarks" className="gap-4">
-        <TabsList aria-label="Content views" className="w-fit max-w-full gap-1 rounded-lg bg-surface-container-high p-1">
+        <TabsList aria-label="Content views" className="w-fit max-w-full flex-wrap gap-1 rounded-lg bg-surface-container-high p-1">
           {tabs.map((tab) => (
             <TabsTrigger key={tab} value={tab} className="min-h-10 rounded-md px-3 py-2 text-[13px] font-medium data-[state=active]:bg-surface-container-lowest data-[state=active]:shadow-sm">
-              {tab === "Global Variables" ? "Global variables" : tab}
+              {tabLabels[tab]}
             </TabsTrigger>
           ))}
         </TabsList>

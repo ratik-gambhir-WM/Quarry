@@ -38,14 +38,15 @@ describe("VaultPage", () => {
     render(<VaultPage />);
     await user.click(screen.getByRole("button", { name: "Documents 3" }));
     expect(visibleRows()).toHaveLength(3);
-    await user.selectOptions(screen.getByLabelText("Project"), "Project Alpha");
+    await user.click(screen.getByRole("combobox", { name: "Project" }));
+    await user.click(screen.getByRole("option", { name: "Project Alpha" }));
     expect(visibleRows()).toHaveLength(1);
     await user.type(screen.getByLabelText("Search Vault"), "  FINANCIAL  ");
     expect(screen.getByRole("status").textContent).toBe("1 item");
     await user.click(screen.getByRole("button", { name: "Clear filters" }));
     expect(visibleRows()).toHaveLength(9);
     expect((screen.getByLabelText("Search Vault") as HTMLInputElement).value).toBe("");
-    expect((screen.getByLabelText("Project") as HTMLSelectElement).value).toBe("");
+    expect(screen.getByRole("combobox", { name: "Project" }).textContent).toContain("All projects");
   });
 
   it("allows keyboard category selection and recovers from empty results", async () => {

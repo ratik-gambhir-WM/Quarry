@@ -13,6 +13,7 @@ type BrowserTabsProps = {
   onClose: (id: string) => void;
   onAdd: () => void;
   children: ReactNode;
+  leading?: ReactNode;
 };
 
 export function BrowserTabs({
@@ -23,6 +24,7 @@ export function BrowserTabs({
   onClose,
   onAdd,
   children,
+  leading,
 }: BrowserTabsProps) {
   const buttons = useRef(new Map<string, HTMLButtonElement>());
   const addButton = useRef<HTMLButtonElement>(null);
@@ -65,6 +67,7 @@ export function BrowserTabs({
   return (
     <div className="tabs-browser">
       <div className="tabs-browser__strip">
+        {leading}
         <div
           className="tabs-browser__list"
           role="tablist"
