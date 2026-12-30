@@ -354,7 +354,8 @@ and the shared error/retry notice keep resource states distinct. Explicit demo m
 by the workspace shell. The Assistant remains available through workspace navigation.
 The saved-work samples expose no file-opening or deal-filter actions because they are not backed
 by those integrations. Their tabs are labelled Recently Opened files, Files to Review, and Working
-Papers. The profile menu opens above the sidebar identity with a verified name
+Papers, and wrap on narrow screens to avoid horizontal page overflow. The profile menu opens above
+the sidebar identity with a verified name
 and initials avatar, Settings navigation, a Feedback submenu marked coming soon, and session
 logout with pending feedback. Feedback does not submit data. It uses the shared Radix dropdown primitive for keyboard
 navigation, outside dismissal, Escape, positioning, and trigger focus restoration, including when
