@@ -50,5 +50,5 @@ fn upload_dispatch_selects_modern_office_formats_case_insensitively() {
     ));
     assert!(QuarryFile::from_bytes("legacy.xls", b"bytes".to_vec()).is_err());
     assert!(QuarryFile::from_bytes("legacy.ppt", b"bytes".to_vec()).is_err());
-    assert!(QuarryFile::from_bytes("notes.txt", b"bytes".to_vec()).is_err());
+    assert!(QuarryFile::from_bytes("notes.rtf", b"bytes".to_vec()).is_err());
 }

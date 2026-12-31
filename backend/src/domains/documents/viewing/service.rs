@@ -13,6 +13,7 @@ use crate::{
         documents::{
             formats::{
                 docx::parse_docx_from_bytes, image::decode_image, pdf::parse_pdf_from_bytes,
+                text::parse_text_from_bytes,
             },
             store::repository::{DocumentStore, StoredDocumentBlob},
         },
@@ -187,6 +188,10 @@ impl StoredDocumentService {
         let converted = tokio::task::spawn_blocking(move || {
             let _admission = admission;
             match conversion {
+                PreviewConversion::Text => {
+                    let text = parse_text_from_bytes(&document.file_bytes)?;
+                    render_text_as_pdf(&document.display_name, text)
+                }
                 PreviewConversion::Image => render_image_bytes_as_pdf(
                     &document.display_name,
                     &document.mime_type,
@@ -219,12 +224,16 @@ impl StoredDocumentService {
 
 #[derive(Clone, Copy)]
 enum PreviewConversion {
+    Text,
     Image,
     Office(&'static str),
 }
 
 impl PreviewConversion {
     fn for_document(document: &StoredDocumentBlob) -> Result<Self, String> {
+        if matches!(document.mime_type.as_str(), "text/plain" | "text/markdown") {
+            return Ok(Self::Text);
+        }
         if infer_supported_image_mime_type(std::path::Path::new(&document.display_name))
             == Some(document.mime_type.as_str())
         {
@@ -233,13 +242,14 @@ impl PreviewConversion {
         office_extension_for_mime_type(&document.mime_type)
             .map(Self::Office)
             .ok_or_else(|| format!(
-                "Preview is unsupported for `{}` ({}). Supported formats are PDF, PNG, JPEG, WebP, GIF, DOC, DOCX, XLS, XLSX, PPT, and PPTX.",
+                "Preview is unsupported for `{}` ({}). Supported formats are PDF, Markdown, text, PNG, JPEG, WebP, GIF, DOC, DOCX, XLS, XLSX, PPT, and PPTX.",
                 document.display_name, document.mime_type
             ))
     }
 
     fn label(self) -> &'static str {
         match self {
+            Self::Text => "Text",
             Self::Image => "Image",
             Self::Office(_) => "Office",
         }
@@ -247,6 +257,7 @@ impl PreviewConversion {
 
     fn worker_label(self) -> &'static str {
         match self {
+            Self::Text => "text",
             Self::Image => "image",
             Self::Office(_) => "document",
         }
@@ -300,6 +311,15 @@ async fn render_stored_document_as_text(
     let (source_kind, text) = tokio::task::spawn_blocking(move || {
         let _admission = admission;
         match mime_type.as_str() {
+            "text/plain" | "text/markdown" => {
+                let source_kind = if mime_type == "text/markdown" {
+                    "md"
+                } else {
+                    "txt"
+                };
+                parse_text_from_bytes(&bytes)
+                    .map(|text| (source_kind.to_string(), text.to_string()))
+            }
             "application/pdf" => parse_pdf_from_bytes(&bytes)
                 .map(|text| ("pdf".to_string(), text))
                 .map_err(|error| format!("failed to parse the stored PDF: {error}")),
@@ -450,7 +470,7 @@ fn render_image_bytes_as_pdf(
 fn render_text_as_pdf(title: &str, text: &str) -> Result<Vec<u8>, String> {
     let lines = wrap_pdf_text(text);
     if lines.is_empty() {
-        return Err("the DOCX document did not contain previewable text".to_string());
+        return Err("the document did not contain previewable text".to_string());
     }
 
     let mut pdf = PdfDocument::with_version("1.5");
@@ -516,7 +536,7 @@ fn render_text_as_pdf(title: &str, text: &str) -> Result<Vec<u8>, String> {
     });
     let info_id = pdf.add_object(dictionary! {
         "Title" => Object::string_literal(sanitize_pdf_text(title)),
-        "Creator" => Object::string_literal("Quarry DOCX preview"),
+        "Creator" => Object::string_literal("Quarry text preview"),
     });
     pdf.trailer.set("Root", catalog_id);
     pdf.trailer.set("Info", info_id);

@@ -181,7 +181,7 @@ export type DealDocumentPdf = {
 
 export type DealDocumentText = {
   fileName: string;
-  sourceKind: "docx" | "pdf";
+  sourceKind: "docx" | "pdf" | "md" | "txt";
   text: string;
 };
 

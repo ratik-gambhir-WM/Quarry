@@ -919,7 +919,7 @@ async fn process_file_rejects_a_competing_multipart_deal_id() {
 async fn process_file_rejects_unsupported_uploads_at_the_handler_boundary() {
     const BOUNDARY: &str = "quarry-invalid-document-extension";
     let multipart = format!(
-        "--{BOUNDARY}\r\nContent-Disposition: form-data; name=\"userId\"\r\n\r\nuser-1\r\n--{BOUNDARY}\r\nContent-Disposition: form-data; name=\"files\"; filename=\"notes.txt\"\r\nContent-Type: text/plain\r\n\r\nnotes\r\n--{BOUNDARY}--\r\n"
+        "--{BOUNDARY}\r\nContent-Disposition: form-data; name=\"userId\"\r\n\r\nuser-1\r\n--{BOUNDARY}\r\nContent-Disposition: form-data; name=\"files\"; filename=\"notes.rtf\"\r\nContent-Type: text/rtf\r\n\r\nnotes\r\n--{BOUNDARY}--\r\n"
     );
     let app = test_router().await;
 
@@ -991,6 +991,296 @@ async fn process_file_accepts_modern_office_extensions_on_both_api_mounts() {
             .unwrap();
         assert_eq!(response.status(), StatusCode::ACCEPTED, "{filename}");
     }
+}
+
+#[tokio::test]
+async fn process_file_accepts_text_extensions_on_both_api_mounts() {
+    let application = test_application().await.unwrap();
+    for mount in ["/api/v1", "/api"] {
+        for filename in ["notes.MD", "notes.TxT"] {
+            const BOUNDARY: &str = "quarry-text-upload-boundary";
+            let multipart = format!(
+                "--{BOUNDARY}\r\nContent-Disposition: form-data; name=\"files\"; filename=\"{filename}\"\r\nContent-Type: application/octet-stream\r\n\r\n# Notes {mount} {filename}\r\n--{BOUNDARY}--\r\n"
+            );
+            let response = application
+                .router
+                .clone()
+                .oneshot(
+                    Request::post(format!("{mount}/deals/DEAL-PATH/documents/process_file"))
+                        .header(
+                            "content-type",
+                            format!("multipart/form-data; boundary={BOUNDARY}"),
+                        )
+                        .body(Body::from(multipart))
+                        .unwrap(),
+                )
+                .await
+                .unwrap();
+            assert_eq!(
+                response.status(),
+                StatusCode::ACCEPTED,
+                "{mount}: {filename}"
+            );
+        }
+    }
+}
+
+#[tokio::test]
+async fn text_upload_rejects_unreadable_content_before_job_admission() {
+    let application = test_application().await.unwrap();
+    for mount in ["/api/v1", "/api"] {
+        for route in ["process_file", "process"] {
+            for filename in ["notes.md", "notes.TXT"] {
+                for (bytes, reason) in [
+                    (vec![0xff, 0xfe, 65, 0], "UTF-8"),
+                    (b"notes\0text".to_vec(), "NUL"),
+                    ("\u{feff}\t \n".as_bytes().to_vec(), "non-whitespace"),
+                ] {
+                    const BOUNDARY: &str = "quarry-invalid-text-boundary";
+                    let mut multipart = format!(
+                        "--{BOUNDARY}\r\nContent-Disposition: form-data; name=\"files\"; filename=\"{filename}\"\r\n\r\n"
+                    ).into_bytes();
+                    multipart.extend_from_slice(&bytes);
+                    multipart.extend_from_slice(format!("\r\n--{BOUNDARY}--\r\n").as_bytes());
+                    let response = application
+                        .router
+                        .clone()
+                        .oneshot(
+                            Request::post(format!("{mount}/deals/DEAL-PATH/documents/{route}"))
+                                .header(
+                                    "content-type",
+                                    format!("multipart/form-data; boundary={BOUNDARY}"),
+                                )
+                                .body(Body::from(multipart))
+                                .unwrap(),
+                        )
+                        .await
+                        .unwrap();
+                    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+                    let body = to_bytes(response.into_body(), 4096).await.unwrap();
+                    assert!(std::str::from_utf8(&body).unwrap().contains(reason));
+                }
+            }
+        }
+    }
+    let jobs: i64 = sqlx::query_scalar("SELECT count(*) FROM document_jobs")
+        .fetch_one(application.postgres.pool())
+        .await
+        .unwrap();
+    assert_eq!(jobs, 0);
+}
+
+#[tokio::test]
+async fn text_ingestion_classifies_embeds_searches_previews_and_skips_duplicate_bytes() {
+    use crate::{
+        adapters::openai::client::OpenAiClient,
+        domains::documents::{
+            ingestion::{
+                job_repository::DocumentJobRepository,
+                service::{DocumentIngestionService, UploadedDocument},
+            },
+            store::{repository::DocumentStore, search_repository::DocumentSearchRepository},
+        },
+    };
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    let embeddings = Arc::new(AtomicUsize::new(0));
+    let decisions = Arc::new(AtomicUsize::new(0));
+    let e = embeddings.clone();
+    let d = decisions.clone();
+    let provider = Router::new()
+        .route("/decisions", axum::routing::post(move |Json(body): Json<Value>| {
+            let d = d.clone();
+            async move {
+                assert!(body["input"][0]["content"].as_str().unwrap().contains("José"));
+                d.fetch_add(1, Ordering::SeqCst);
+                Json(serde_json::json!({"answers":[
+                    {"type":"choice","name":"primary_category","choice":"product_architecture"},
+                    {"type":"choice","name":"secondary_category","choice":"none"}
+                ]}))
+            }
+        }))
+        .route("/embeddings", axum::routing::post(move |Json(body): Json<Value>| {
+            let e = e.clone();
+            async move {
+                e.fetch_add(1, Ordering::SeqCst);
+                let data = body["input"].as_array().unwrap().iter().enumerate().map(|(index, text)| {
+                    assert!(text.as_str().unwrap().contains("José"));
+                    serde_json::json!({"index":index,"embedding":vec![0.5;1536]})
+                }).collect::<Vec<_>>();
+                Json(serde_json::json!({"data":data,"usage":{"prompt_tokens":10,"total_tokens":10}}))
+            }
+        }));
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    let (stop, stopped) = tokio::sync::oneshot::channel();
+    let server = tokio::spawn(async move {
+        axum::serve(listener, provider)
+            .with_graceful_shutdown(async {
+                let _ = stopped.await;
+            })
+            .await
+            .unwrap();
+    });
+    let application = test_application().await.unwrap();
+    let files = DocumentStore::new(application.postgres.clone());
+    let queue = DocumentJobRepository {
+        db: application.postgres.clone(),
+        profile: files.profile().clone(),
+    };
+    let search =
+        DocumentSearchRepository::new(application.postgres.clone(), files.profile().clone());
+    let provider = Arc::new(OpenAiClient::with_embeddings_url(
+        format!("http://{address}/embeddings"),
+        crate::integration_support::prompt_catalog(),
+        std::num::NonZeroUsize::new(1536).unwrap(),
+    ));
+    let service = DocumentIngestionService::new(
+        files.clone(),
+        queue,
+        Some(provider),
+        "text-embedding-3-small".into(),
+        "unused".into(),
+        1,
+    );
+    let chat = crate::domains::assistant::chat::service::AssistantChatService::new(
+        None,
+        "unused".into(),
+        crate::integration_support::prompt_catalog(),
+    )
+    .with_deal_context(crate::domains::deals::DealContextReader::new(
+        crate::domains::deals::repository::DealRepository::new(application.postgres.clone()),
+    ))
+    .with_documents(Arc::new(
+        crate::domains::documents::viewing::service::StoredDocumentService::new(
+            files.clone(),
+            crate::adapters::office::converter::OfficeConverter::new(None),
+        ),
+    ));
+    for (filename, text, kind) in [
+        (
+            "notes.md",
+            "# Architecture\r\n\n  - José reviews [systems](https://example.com)\n",
+            "md",
+        ),
+        (
+            "notes.txt",
+            "Architecture notes\r\n\tJosé reviews plain text systems.\n",
+            "txt",
+        ),
+    ] {
+        let bytes = format!("\u{feff}{text}").into_bytes();
+        let result = service
+            .process(
+                "DEAL-PATH",
+                1,
+                vec![UploadedDocument {
+                    filename: filename.into(),
+                    bytes: bytes.clone(),
+                }],
+            )
+            .await
+            .unwrap();
+        assert!(
+            result.documents[0].success && result.documents[0].sqlite_committed,
+            "{:?}",
+            result.documents[0].error
+        );
+        assert_eq!(result.documents[0].chunk_count, 1);
+        let replay = service
+            .process(
+                "DEAL-PATH",
+                1,
+                vec![UploadedDocument {
+                    filename: "same-content.txt".into(),
+                    bytes,
+                }],
+            )
+            .await
+            .unwrap();
+        assert_eq!(replay.skipped, 1);
+        let listed = files.list_for_deal("DEAL-PATH").await.unwrap();
+        let saved = listed
+            .iter()
+            .find(|file| file.display_name == filename)
+            .unwrap();
+        assert_eq!(
+            saved
+                .classification
+                .as_ref()
+                .unwrap()
+                .primary_category_id
+                .as_deref(),
+            Some("product_architecture")
+        );
+        let references = chat
+            .resolve_file_references(
+                1,
+                vec![crate::domains::assistant::chat::model::ChatFileReference {
+                    deal_id: "DEAL-PATH".into(),
+                    file_id: saved.file_id.clone(),
+                    name: "untrusted.pdf".into(),
+                }],
+                vec![],
+            )
+            .await
+            .unwrap();
+        assert_eq!(references[0].filename, filename);
+        assert_eq!(references[0].bytes, format!("\u{feff}{text}").as_bytes());
+        let (hits, vectors) = search
+            .branches(
+                1,
+                "DEAL-PATH",
+                Some("Architecture"),
+                Some(vec![0.5; 1536]),
+                10,
+            )
+            .await
+            .unwrap();
+        assert!(hits
+            .iter()
+            .any(|hit| hit.chunk.file_id == saved.file_id && hit.chunk.text == text));
+        assert!(vectors.iter().any(|hit| hit.chunk.file_id == saved.file_id));
+        for mount in ["/api/v1", "/api"] {
+            let path = format!("{mount}/deals/DEAL-PATH/documents/{}", saved.file_id);
+            let response = application
+                .router
+                .clone()
+                .oneshot(
+                    Request::get(format!("{path}/text"))
+                        .body(Body::empty())
+                        .unwrap(),
+                )
+                .await
+                .unwrap();
+            assert_eq!(response.status(), StatusCode::OK);
+            let body: Value =
+                serde_json::from_slice(&to_bytes(response.into_body(), 1024 * 1024).await.unwrap())
+                    .unwrap();
+            assert_eq!(body["sourceKind"], kind);
+            assert_eq!(body["text"], text);
+            let response = application
+                .router
+                .clone()
+                .oneshot(
+                    Request::get(format!("{path}/pdf"))
+                        .body(Body::empty())
+                        .unwrap(),
+                )
+                .await
+                .unwrap();
+            assert_eq!(response.status(), StatusCode::OK);
+            assert_eq!(response.headers()["content-type"], "application/pdf");
+            let bytes = to_bytes(response.into_body(), 1024 * 1024).await.unwrap();
+            assert!(pdf_extract::extract_text_from_mem(&bytes)
+                .unwrap()
+                .contains("Architecture"));
+        }
+    }
+    stop.send(()).unwrap();
+    server.await.unwrap();
+    assert!(tokio::net::TcpStream::connect(address).await.is_err());
+    assert_eq!(embeddings.load(Ordering::SeqCst), 2);
+    assert_eq!(decisions.load(Ordering::SeqCst), 2);
 }
 
 #[tokio::test]

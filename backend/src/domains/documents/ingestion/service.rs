@@ -550,6 +550,7 @@ async fn parse_file_document(
     .await
     .map_err(|_| "document parsing worker failed".to_string())??;
     Ok(match parsed {
+        ParsedQuarryFile::Text(assembly) => (assembly.document, assembly.chunks),
         ParsedQuarryFile::Pdf(assembly) => (assembly.document, assembly.chunks),
         ParsedQuarryFile::Docx(assembly) => (assembly.document, assembly.chunks),
         ParsedQuarryFile::Powerpoint(assembly) => (assembly.document, assembly.chunks),

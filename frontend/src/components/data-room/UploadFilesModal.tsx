@@ -26,6 +26,8 @@ const supportedExtensions = new Set([
   "docx",
   "xlsx",
   "pptx",
+  "md",
+  "txt",
   "png",
   "jpg",
   "jpeg",
@@ -160,7 +162,7 @@ export function UploadFilesModal({
 
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4 sm:px-6">
           <input
-            accept=".pdf,.docx,.xlsx,.pptx,.png,.jpg,.jpeg,.webp,.gif,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.openxmlformats-officedocument.presentationml.presentation,image/png,image/jpeg,image/webp,image/gif"
+            accept=".pdf,.docx,.xlsx,.pptx,.md,.txt,.png,.jpg,.jpeg,.webp,.gif,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.openxmlformats-officedocument.presentationml.presentation,text/markdown,text/plain,image/png,image/jpeg,image/webp,image/gif"
             className="hidden"
             multiple
             onChange={handleFileSelection}
@@ -206,7 +208,7 @@ export function UploadFilesModal({
                 {isDragging ? "Drop files to add them" : <>Drop files here or <span className="text-primary underline decoration-primary/30 underline-offset-4">browse</span></>}
               </p>
               <p id="upload-dropzone-hint" className="text-[12px] leading-5 text-muted">
-                PDF, DOCX, Excel, PowerPoint, PNG, JPEG, WebP, or GIF · Up to 50 MB each
+                PDF, DOCX, Excel, PowerPoint, Markdown (.md), text (.txt), PNG, JPEG, WebP, or GIF · Up to 50 MB each
               </p>
             </div>
           </div>

@@ -143,6 +143,14 @@ async fn image_and_office_previews_share_cache_and_preserve_shutdown_errors() {
         .push(Paragraph::default().push_text("Cached Office fallback"));
     let inputs = [
         (
+            preview_blob("notes.md", "text/markdown", b"# Cached Markdown".to_vec()),
+            "Text",
+        ),
+        (
+            preview_blob("notes.txt", "text/plain", b"Cached plain text".to_vec()),
+            "Text",
+        ),
+        (
             preview_blob("image.png", "image/png", png.into_inner()),
             "Image",
         ),
@@ -172,6 +180,26 @@ async fn image_and_office_previews_share_cache_and_preserve_shutdown_errors() {
             error,
             format!("{label} preview conversion is shutting down")
         );
+    }
+}
+
+#[tokio::test]
+async fn stored_markdown_and_plain_text_keep_original_text_and_render_without_office() {
+    let service = preview_service().await;
+    let text = "# José\r\n\n  - evidence\tvalue\n";
+    for (name, mime, kind) in [
+        ("notes.MD", "text/markdown", "md"),
+        ("notes.txt", "text/plain", "txt"),
+    ] {
+        let document = preview_blob(name, mime, format!("\u{feff}{text}").into_bytes());
+        let response = service.render_text(document.clone()).await.unwrap();
+        assert_eq!(response.file_name, name);
+        assert_eq!(response.source_kind, kind);
+        assert_eq!(response.text, text);
+        let pdf = service.render_pdf(document).await.unwrap();
+        validate_pdf_bytes(&pdf, "text preview").unwrap();
+        let extracted = pdf_extract::extract_text_from_mem(&pdf).unwrap();
+        assert!(extracted.contains("# Jos?") && extracted.contains("evidence"));
     }
 }
 

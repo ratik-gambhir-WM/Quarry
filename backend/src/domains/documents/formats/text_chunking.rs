@@ -30,7 +30,9 @@ pub fn token_bounded_ranges(text: &str) -> Vec<TokenChunkRange> {
     while start_index + 1 < boundaries.len() {
         let start_offset = boundaries[start_index];
         let mut low = start_index + 1;
-        let mut high = boundaries.len() - 1;
+        // Bound tokenizer work independently of the remaining document size.
+        // At most four UTF-8 bytes per character also keeps chunks <= 128 KiB.
+        let mut high = (start_index + 32_768).min(boundaries.len() - 1);
         let mut best_end_index = low;
         let mut best_token_count =
             tokenizer.count_with_special_tokens(&text[start_offset..boundaries[best_end_index]]);

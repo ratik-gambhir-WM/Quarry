@@ -13,6 +13,7 @@ use axum::{
 use futures_util::stream::{self, Stream};
 use serde::Serialize;
 
+use crate::domains::documents::formats::text::parse_text_from_bytes;
 use crate::{
     app::http::error::{AppError, AppResult},
     domains::documents::ingestion::{
@@ -182,7 +183,7 @@ async fn collect_document_upload(
             .map(str::to_string)
             .filter(|value| !value.trim().is_empty())
             .ok_or_else(|| AppError::bad_request("every file must include a filename"))?;
-        validate_document_upload_filename(&filename)?;
+        let extension = validate_document_upload_filename(&filename)?;
         let bytes = field.bytes().await.map_err(|error| {
             AppError::bad_request(format!("failed to read upload `{filename}`: {error}"))
         })?;
@@ -204,6 +205,14 @@ async fn collect_document_upload(
                 "uploaded files exceed the 50 MB request limit",
             ));
         }
+        if matches!(extension.as_str(), "md" | "txt") {
+            // Bytes clones share the upload allocation while validation runs off the async worker.
+            let text_bytes = bytes.clone();
+            tokio::task::spawn_blocking(move || parse_text_from_bytes(&text_bytes).map(|_| ()))
+                .await
+                .map_err(|_| AppError::internal("text validation worker failed"))?
+                .map_err(|error| AppError::bad_request(format!("upload `{filename}`: {error}")))?;
+        }
         files.push(UploadedDocument {
             filename,
             bytes: bytes.to_vec(),
@@ -213,7 +222,7 @@ async fn collect_document_upload(
     let user_id = user_id.unwrap_or_default();
     if files.is_empty() {
         return Err(AppError::bad_request(
-            "at least one PDF, DOCX, XLSX, PPTX, PNG, JPEG, WebP, or GIF upload is required",
+            "at least one PDF, DOCX, XLSX, PPTX, Markdown (.md), text (.txt), PNG, JPEG, WebP, or GIF upload is required",
         ));
     }
     Ok((user_id, files))

@@ -26,6 +26,26 @@ afterEach(() => {
 });
 
 describe("UploadFilesModal", () => {
+  it.each([
+    ["notes.MD", "text/markdown"],
+    ["notes.TxT", "text/plain"],
+    ["notes.md", ""],
+    ["notes.txt", ""],
+  ])("accepts and uploads %s with MIME type '%s'", async (name, type) => {
+    startProcessFile.mockResolvedValue({ jobId: "text-job", filename: name });
+    subscribeToProcessFileJob.mockReturnValue(vi.fn());
+    render(<UploadFilesModal dealId="deal-1" userId="user-1" onClose={vi.fn()} />);
+    const input = document.querySelector<HTMLInputElement>('input[type="file"]');
+    if (!input) throw new Error("expected the upload file input");
+    expect(input.accept).toContain(".md");
+    expect(input.accept).toContain(".txt");
+    const file = new File(["# Evidence\nPreserved text"], name, { type });
+    fireEvent.change(input, { target: { files: [file] } });
+    expect(screen.getByRole("checkbox", { name: `Select ${name}` })).toBeDefined();
+    expect(screen.queryByRole("alert")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Upload 1" }));
+    await waitFor(() => expect(startProcessFile).toHaveBeenCalledWith("deal-1", file));
+  });
   it("returns focus to the upload action when dismissed", async () => {
     function UploadAction() {
       const [open, setOpen] = useState(false);
