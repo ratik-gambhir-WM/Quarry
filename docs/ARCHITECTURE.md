@@ -2197,8 +2197,10 @@ See [document storage](#93-atomic-document-publication-and-durable-recovery) for
 Markdown (`.md`) and plain text (`.txt`), case-insensitive, share a UTF-8 parser. Upload handlers
 reject invalid UTF-8, NUL and whitespace-only content before admission, offloading the scan to
 the blocking pool. Parsing strips one leading BOM and otherwise preserves all text and Markdown
-syntax. The worker repeats decoding against retained bytes and rejects more than 10,000 chunks
-before classification/embedding. Chunks use exclusive UTF-8 byte offsets into decoded text, with
+syntax. The worker repeats decoding against retained bytes and rejects more than 10,000 candidate
+chunks before classification/embedding. Whitespace-only ranges are omitted from search/embedding
+chunks, which are numbered consecutively; original bytes and raw-text responses retain all whitespace.
+Retained chunks use exclusive UTF-8 byte offsets into the full decoded text, with
 no page numbers or section titles; the lowercase extension remains the source type. Every format
 uses the shared 800-token chunker, whose search is bounded to 32,768 characters (at most 128 KiB)
 per chunk to avoid quadratic work on large text. Original bytes and content identity remain
@@ -2221,8 +2223,10 @@ unchanged; existing stored documents are not re-chunked. No schema change or res
 Stored-document DOCX-to-PDF conversion has a built-in fallback renderer when LibreOffice is
 unavailable. Stored Markdown and text use that renderer directly without LibreOffice and share
 the bounded preview cache. Markdown previews show source syntax; the basic PDF font replaces
-unsupported glyphs with `?` and wrapping removes indentation. Stored/search/chat text retains
-its Unicode and whitespace. Local data-room DOCX, XLSX, and PPTX previews call the Office converter
+unsupported glyphs with `?` and wrapping removes indentation. Long words are split in one forward
+pass at UTF-8 boundaries, without repeatedly copying their remaining suffixes. Stored/raw/chat text
+retains its Unicode and whitespace; searchable chunks retain exact source slices while excluding
+whitespace-only ranges. Local data-room DOCX, XLSX, and PPTX previews call the Office converter
 directly and therefore require LibreOffice.
 
 ### 10.4 Search

@@ -97,6 +97,33 @@ fn wraps_and_sanitizes_text_for_the_builtin_pdf_font() {
 }
 
 #[test]
+fn wraps_large_unbroken_words_at_utf8_boundaries() {
+    for character in ['a', 'é', '🏗'] {
+        let word = character.to_string().repeat(1_000_000);
+        let lines = wrap_pdf_text(&word);
+
+        assert_eq!(
+            lines.len(),
+            1_000_000usize.div_ceil(PDF_MAX_LINE_CHARACTERS)
+        );
+        assert_eq!(lines.concat(), word);
+        assert!(lines
+            .iter()
+            .all(|line| line.chars().count() <= PDF_MAX_LINE_CHARACTERS));
+    }
+}
+
+#[test]
+fn wrapping_preserves_word_spacing_and_blank_lines_at_line_boundaries() {
+    let full_line = "é".repeat(PDF_MAX_LINE_CHARACTERS);
+    let text = format!("  short\twords  \n\n\n{full_line}a next\n{full_line}\n");
+    assert_eq!(
+        wrap_pdf_text(&text),
+        vec!["short words", "", &full_line, "a next", &full_line]
+    );
+}
+
+#[test]
 fn office_preview_cache_is_bounded_and_evicts_the_oldest_entry() {
     let mut cache = OfficePreviewCache::default();
     for index in 0..=OFFICE_PREVIEW_CACHE_ENTRIES {

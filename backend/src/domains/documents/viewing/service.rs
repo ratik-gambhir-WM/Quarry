@@ -561,23 +561,22 @@ fn wrap_pdf_text(text: &str) -> Vec<String> {
         }
 
         let mut current = String::new();
-        for word in source_line.split_whitespace() {
-            if current.is_empty() {
-                current.push_str(word);
-            } else if current.chars().count() + word.chars().count() < PDF_MAX_LINE_CHARACTERS {
-                current.push(' ');
-                current.push_str(word);
-            } else {
-                lines.push(current);
-                current = word.to_string();
+        for mut word in source_line.split_whitespace() {
+            if !current.is_empty() {
+                if current.chars().count() + word.chars().count() < PDF_MAX_LINE_CHARACTERS {
+                    current.push(' ');
+                    current.push_str(word);
+                    continue;
+                }
+                lines.push(std::mem::take(&mut current));
             }
 
-            while current.chars().count() > PDF_MAX_LINE_CHARACTERS {
-                let remainder = current.chars().skip(PDF_MAX_LINE_CHARACTERS).collect();
-                let head = current.chars().take(PDF_MAX_LINE_CHARACTERS).collect();
-                lines.push(head);
-                current = remainder;
+            // Advance through borrowed slices instead of copying each remaining suffix.
+            while let Some((end, _)) = word.char_indices().nth(PDF_MAX_LINE_CHARACTERS) {
+                lines.push(word[..end].to_string());
+                word = &word[end..];
             }
+            current.push_str(word);
         }
         if !current.is_empty() {
             lines.push(current);

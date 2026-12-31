@@ -31,7 +31,8 @@ pub fn parse_text_from_bytes(bytes: &[u8]) -> Result<&str, String> {
     Ok(text)
 }
 
-/// Chunks the exact decoded text; offsets exclude a leading UTF-8 BOM.
+/// Chunks the exact decoded text, omitting whitespace-only ranges.
+/// Offsets still refer to the full decoded text, excluding a leading UTF-8 BOM.
 pub fn parse_text_chunks_from_bytes(
     bytes: &[u8],
     file_name: &str,
@@ -53,6 +54,7 @@ pub fn parse_text_chunks_from_bytes(
     let document_id = document_id_from_content(deal_id, &content_hash);
     let chunks: Vec<_> = ranges
         .into_iter()
+        .filter(|range| !text[range.start_offset..range.end_offset].trim().is_empty())
         .enumerate()
         .map(|(index, range)| {
             let sequence_number = u32::try_from(index + 1).expect("text chunk count is bounded");

@@ -77,6 +77,42 @@ fn text_chunks_preserve_unicode_markdown_and_exact_offsets() {
 }
 
 #[test]
+fn text_skips_whitespace_only_chunks_and_keeps_original_offsets() {
+    let text = format!(
+        "{}# Evidence José{}Second note{}",
+        " ".repeat(40_000),
+        "\n".repeat(40_000),
+        "\u{2003}".repeat(40_000),
+    );
+    let bytes = format!("\u{feff}{text}");
+    let assembly =
+        parse_text_chunks_from_bytes(bytes.as_bytes(), "notes.md", None, "deal-1").unwrap();
+
+    assert_eq!(parse_text_from_bytes(bytes.as_bytes()).unwrap(), text);
+    assert!(assembly.chunks.len() >= 2);
+    let mut previous_end = 0;
+    for (index, chunk) in assembly.chunks.iter().enumerate() {
+        assert!(!chunk.text.trim().is_empty());
+        assert_eq!(chunk.sequence_number as usize, index + 1);
+        assert_eq!(&text[chunk.start_offset..chunk.end_offset], chunk.text);
+        assert!(text[previous_end..chunk.start_offset].trim().is_empty());
+        assert_eq!(chunk.content_hash, sha256_hex(chunk.text.as_bytes()));
+        assert!(chunk.token_count <= 800);
+        assert!(chunk.text.len() <= 131_072);
+        previous_end = chunk.end_offset;
+    }
+    assert!(text[previous_end..].trim().is_empty());
+    assert_eq!(
+        assembly.document.token_count,
+        assembly
+            .chunks
+            .iter()
+            .map(|chunk| u64::from(chunk.token_count))
+            .sum::<u64>()
+    );
+}
+
+#[test]
 fn text_decoding_removes_only_one_leading_bom() {
     let text = "  # Heading\r\n\tJosé\u{feff}\n ";
     assert_eq!(parse_text_from_bytes(text.as_bytes()).unwrap(), text);

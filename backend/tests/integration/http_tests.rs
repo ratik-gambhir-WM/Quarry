@@ -1156,6 +1156,11 @@ async fn text_ingestion_classifies_embeds_searches_previews_and_skips_duplicate_
             crate::adapters::office::converter::OfficeConverter::new(None),
         ),
     ));
+    let padded_text = format!(
+        "{}Architecture notes\nJosé reviews padded text.\n{}",
+        " ".repeat(40_000),
+        " ".repeat(40_000)
+    );
     for (filename, text, kind) in [
         (
             "notes.md",
@@ -1167,6 +1172,7 @@ async fn text_ingestion_classifies_embeds_searches_previews_and_skips_duplicate_
             "Architecture notes\r\n\tJosé reviews plain text systems.\n",
             "txt",
         ),
+        ("padded-notes.txt", padded_text.as_str(), "txt"),
     ] {
         let bytes = format!("\u{feff}{text}").into_bytes();
         let result = service
@@ -1236,9 +1242,16 @@ async fn text_ingestion_classifies_embeds_searches_previews_and_skips_duplicate_
             )
             .await
             .unwrap();
-        assert!(hits
+        let hit = hits
             .iter()
-            .any(|hit| hit.chunk.file_id == saved.file_id && hit.chunk.text == text));
+            .find(|hit| hit.chunk.file_id == saved.file_id)
+            .unwrap();
+        assert_eq!(hit.chunk.text.trim(), text.trim());
+        assert_eq!(
+            hit.chunk.text,
+            text[usize::try_from(hit.chunk.char_start).unwrap()
+                ..usize::try_from(hit.chunk.char_end).unwrap()]
+        );
         assert!(vectors.iter().any(|hit| hit.chunk.file_id == saved.file_id));
         for mount in ["/api/v1", "/api"] {
             let path = format!("{mount}/deals/DEAL-PATH/documents/{}", saved.file_id);
@@ -1279,8 +1292,8 @@ async fn text_ingestion_classifies_embeds_searches_previews_and_skips_duplicate_
     stop.send(()).unwrap();
     server.await.unwrap();
     assert!(tokio::net::TcpStream::connect(address).await.is_err());
-    assert_eq!(embeddings.load(Ordering::SeqCst), 2);
-    assert_eq!(decisions.load(Ordering::SeqCst), 2);
+    assert_eq!(embeddings.load(Ordering::SeqCst), 3);
+    assert_eq!(decisions.load(Ordering::SeqCst), 3);
 }
 
 #[tokio::test]
