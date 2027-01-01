@@ -7,7 +7,7 @@ pub(super) fn normalize_required_request_value(value: String, field: &str) -> Ap
     Ok(value.trim().to_string())
 }
 
-pub(super) fn validate_document_upload_filename(filename: &str) -> AppResult<()> {
+pub(super) fn validate_document_upload_filename(filename: &str) -> AppResult<String> {
     if filename.trim() != filename {
         return Err(AppError::bad_request(
             "upload filenames must not contain surrounding whitespace",
@@ -16,14 +16,15 @@ pub(super) fn validate_document_upload_filename(filename: &str) -> AppResult<()>
     let extension = FilePath::new(filename)
         .extension()
         .and_then(|extension| extension.to_str())
-        .map(str::to_ascii_lowercase);
+        .map(str::to_ascii_lowercase)
+        .unwrap_or_default();
     if !matches!(
-        extension.as_deref(),
-        Some("pdf" | "docx" | "xlsx" | "pptx" | "png" | "jpg" | "jpeg" | "webp" | "gif")
+        extension.as_str(),
+        "pdf" | "docx" | "xlsx" | "pptx" | "md" | "txt" | "png" | "jpg" | "jpeg" | "webp" | "gif"
     ) {
         return Err(AppError::bad_request(format!(
-            "upload `{filename}` must be a PDF, DOCX, XLSX, PPTX, PNG, JPEG, WebP, or GIF file"
+            "upload `{filename}` must be a PDF, DOCX, XLSX, PPTX, Markdown (.md), text (.txt), PNG, JPEG, WebP, or GIF file"
         )));
     }
-    Ok(())
+    Ok(extension)
 }

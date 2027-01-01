@@ -818,7 +818,7 @@ operational failures.
 | Hub | Active-deal cards open Deal Rooms; keyboard-operable saved-work tabs show clearly labeled, read-only sample content | No unified document search or live saved-work catalog |
 | Deals | Search, compact List/Kanban view picker, sortable/content-sized ReUI table, lazy read-only Kanban with softly tinted lanes, status-ring headers/counts, and compact bordered deal cards with detail chips and close-date/question footers, add-deal flow | Additional view configuration and portfolio-filter controls are deferred; Kanban collapse controls do not yet retain state in the controlled Deals board; current table/Kanban implementation is uncommitted |
 | Deal room | Deal lookup, responsive overview dashboard with labeled sample assessment metrics/planning, deal-derived details/resources, and a Scope key-question list, persisted SOW/fact-sheet/SharePoint/request-list resource links, nested Overview, Deal Activity, Site Visits, File Summary, Scope, Team, and Search documents tabs, ReUI review grids, timeline, activity and selected views; Deliverables keeps only completed and in-progress sections, with a View Templates action opening a dedicated route and large, single-slide API-backed preview carousel; generated previews open a lazy controlled Diligence Canvas editor backed by validated hydrated template JSON; the editor header includes a route-local deliverable name initialized to `Unnamed` that displays as text and becomes an input on double-click or keyboard activation, and the editor exports its current in-memory presentation as a PowerPoint through Quarry’s embedded template engine; each user can delete templates from their private catalog; populated and empty catalogs expose explicit PPTX single-slide and deck imports, with the empty state also accepting a single-slide drop | Editor changes and its deliverable name are route-local and discarded on exit; the name is not connected to the document or exported filename; save and deliverable creation are not implemented; PowerPoint export creates a new file and does not persist editor changes; imported templates without a generated preview remain absent from the preview-only gallery; Findings, Open Items, and History tabs are disabled pending backing contracts; Site Visits calendar edits are session-only; uploaded SOW filename display is not reload-safe; completed/in-progress deliverables have no backing API; several sidebar diligence/synthesis views remain `UnderConstructionView` placeholders |
-| Data room | Shared membership/capabilities, uploaded-file attribution, persisted activity, explicit API search scopes, stored/local tree, empty/error/loading states, PDF/DOCX/XLSX/PPTX/image upload jobs, populated file-review grid, PDF/text preview (including on-demand PDF-rendered Office and image previews), explorer quick-action submitted deal-scoped hybrid search (server opt-in, explicit keyword fallback) with current-document page jumps, and a floating Synthesis Canvas Assistant chat with a previous-chat picker | Review content is partly fixture-derived; Synthesis Canvas shares authenticated deal-linked threads and explicit current-room file references; there is no automatic document retrieval; search has no activatable page target until a preview reports its page count; cross-document navigation and exact in-PDF term highlighting are not implemented; SharePoint connect submission is not implemented |
+| Data room | Shared membership/capabilities, uploaded-file attribution, persisted activity, explicit API search scopes, stored/local tree, empty/error/loading states, PDF/DOCX/XLSX/PPTX/Markdown/text/image upload jobs, populated file-review grid, PDF/text preview (including on-demand PDF-rendered Office and image previews), explorer quick-action submitted deal-scoped hybrid search (server opt-in, explicit keyword fallback) with current-document page jumps, and a floating Synthesis Canvas Assistant chat with a previous-chat picker | Review content is partly fixture-derived; Synthesis Canvas shares authenticated deal-linked threads and explicit current-room file references; there is no automatic document retrieval; search has no activatable page target until a preview reports its page count; cross-document navigation and exact in-PDF term highlighting are not implemented; SharePoint connect submission is not implemented |
 | Assistant | PostgreSQL-backed multi-thread chat with current-turn uploads and scoped `@` file references, server-default/GPT-5.5/custom model selection, previous-chat selection, incremental Markdown, stop/retry/copy actions, server-owned bounded context, and shared web/desktop streaming transport | Authenticated per-user thread ownership; no restart stream recovery, durable attachment reuse, voice, tools, automatic retrieval, citations, organization tenancy, provider quotas or moderation |
 | Summarization APIs | Authenticated upload summary contract in both adapters; retained presentation components | No active product route; arbitrary server-path summaries are disabled |
 | Notebook | Durable authenticated backend API, save jobs, revision protection, atomic Markdown/embedding/PostgreSQL pipeline and web/desktop adapters; native editor with explicit Save, saved-note reload, job feedback and revision conflict handling | Folder organization UI remains deferred; no notebook global search, collaboration, attachments or offline sync |
@@ -1214,9 +1214,9 @@ The shared Settings form accepts email only.
 | Method | Path | Purpose | Notes |
 | --- | --- | --- | --- |
 | GET | `/deals/{deal_id}/documents` | List current logical documents | PostgreSQL source; includes original file `addedAt`, current-version `sizeBytes`, and nullable `classification` |
-| GET | `/deals/{deal_id}/documents/{file_id}/pdf` | Return inline PDF preview | `private, no-store`; source PDF or on-demand DOCX/XLSX/PPTX/image conversion |
-| GET | `/deals/{deal_id}/documents/{file_id}/text` | Return canonical extracted text | PDF/DOCX sources |
-| POST | `/deals/{deal_id}/documents/process` | Synchronous batch ingestion | PDF/DOCX/XLSX/PPTX/PNG/JPEG/WebP/single-frame GIF; multipart `files`; identity derived from the session |
+| GET | `/deals/{deal_id}/documents/{file_id}/pdf` | Return inline PDF preview | `private, no-store`; source PDF or on-demand DOCX/XLSX/PPTX/Markdown/text/image conversion |
+| GET | `/deals/{deal_id}/documents/{file_id}/text` | Return canonical extracted text | PDF/DOCX/Markdown/text sources; `sourceKind` is `pdf`, `docx`, `md`, or `txt` |
+| POST | `/deals/{deal_id}/documents/process` | Synchronous batch ingestion | PDF/DOCX/XLSX/PPTX/MD/TXT/PNG/JPEG/WebP/single-frame GIF; multipart `files`; identity derived from the session |
 | POST | `/deals/{deal_id}/documents/process_file` | Durably admit one processing job | Authenticated owner; same supported formats; returns 202 `{jobId, filename}` |
 | GET | `/documents/process_file/{job_id}/events` | Job SSE | processing then completed/skipped/failed; 15 s keepalive |
 | POST | `/documents/search/vector` | Exact scoped pgvector chunk search | Server derives accessible deals; authorized current/profile scope precedes cosine limits |
@@ -1737,7 +1737,7 @@ The PowerPoint reader keeps package orchestration and slide traversal in `pptx/r
 private `reader/{package,theme,text,geometry,drawables}.rs` modules for bounded ZIP/XML loading,
 theme resolution, inherited text styles, transforms, and drawable conversion. The public OOXML
 entry points and parity contracts are unchanged. Document preview rendering uses one conversion
-lifecycle for image and Office formats, retaining cache validation before and after semaphore
+lifecycle for text, image and Office formats, retaining cache validation before and after semaphore
 acquisition, blocking-worker admission ownership, and PDF validation before caching.
 
 [`backend/tests/integration/architecture_tests.rs`](../backend/tests/integration/architecture_tests.rs)
@@ -1887,7 +1887,13 @@ repositories map the resulting client error to their storage error at the reposi
   Template JSON parsing and bounded response serialization run on the blocking pool, retaining
   the shared two-operation capacity permit until processing finishes even if its request is dropped.
   Independent-slide preparation and asynchronous provider/database concurrency remain unchanged.
-- Document batch ingestion retains bounded unordered concurrency, default eight. Search retains
+- Document batch ingestion retains bounded unordered concurrency, default eight. Durable document
+  processing uses the same `QUARRY_DOCUMENT_CONCURRENCY` limit as a fixed set of claim workers,
+  so separate uploaded files can parse, classify, embed and publish concurrently. Each worker
+  claims its next job only after finishing its current attempt; one worker owns retention
+  maintenance. Existing database-clock leases, claim tokens, authorization and the shared
+  two-request provider semaphore remain in force. The UI admits up to three jobs concurrently.
+  Search retains
   four bounded deal pipelines and eight SQL reads; hybrid admission/embedder bounds are unchanged.
 - Per-identity async locks and the two-conversion/45-second LibreOffice bounds remain. The
   template facade's process-local mutation mutex was removed with the graph projection; SQL
@@ -2194,14 +2200,26 @@ transaction authorizes current deal/file/attempt state and publishes the entire 
 activity/result. SSE sends durable processing/completed/skipped/failed snapshots and checks access.
 See [document storage](#93-atomic-document-publication-and-durable-recovery) for database-clock leases, retention and partial failure.
 
+Markdown (`.md`) and plain text (`.txt`), case-insensitive, share a UTF-8 parser. Upload handlers
+reject invalid UTF-8, NUL and whitespace-only content before admission, offloading the scan to
+the blocking pool. Parsing strips one leading BOM and otherwise preserves all text and Markdown
+syntax. The worker repeats decoding against retained bytes and rejects more than 10,000 candidate
+chunks before classification/embedding. Whitespace-only ranges are omitted from search/embedding
+chunks, which are numbered consecutively; original bytes and raw-text responses retain all whitespace.
+Retained chunks use exclusive UTF-8 byte offsets into the full decoded text, with
+no page numbers or section titles; the lowercase extension remains the source type. Every format
+uses the shared 800-token chunker, whose search is bounded to 32,768 characters (at most 128 KiB)
+per chunk to avoid quadratic work on large text. Original bytes and content identity remain
+unchanged; existing stored documents are not re-chunked. No schema change or reset is needed.
+
 ### 10.3 Stored preview
 
 1. The frontend lists current documents by deal from PostgreSQL.
-2. A PDF request returns original PDF bytes or converts a supported stored DOCX/XLSX/PPTX/image
+2. A PDF request returns original PDF bytes or converts a supported stored DOCX/XLSX/PPTX/Markdown/text/image
    source to PDF. Office conversion remains an on-demand bounded in-memory cache entry, never a
    persisted derivative; image previews preserve aspect ratio on one portrait or landscape
    letter-sized page and share that bounded cache.
-3. A text request parses the stored PDF/DOCX into canonical raw text. Image descriptions are
+3. A text request parses the stored PDF/DOCX/Markdown/text into canonical raw text. Image descriptions are
    searchable SQL chunk text, not exposed by this raw-text endpoint.
 4. The frontend's Extend UI editor renders the bytes through EmbedPDF/PDFium and keeps annotation
    snapshots in frontend memory only.
@@ -2209,8 +2227,13 @@ See [document storage](#93-atomic-document-publication-and-durable-recovery) for
    supported keyword hits call the panel's typed page-navigation action.
 
 Stored-document DOCX-to-PDF conversion has a built-in fallback renderer when LibreOffice is
-unavailable. Local data-room DOCX, XLSX, and PPTX previews call the Office converter directly and
-therefore require LibreOffice.
+unavailable. Stored Markdown and text use that renderer directly without LibreOffice and share
+the bounded preview cache. Markdown previews show source syntax; the basic PDF font replaces
+unsupported glyphs with `?` and wrapping removes indentation. Long words are split in one forward
+pass at UTF-8 boundaries, without repeatedly copying their remaining suffixes. Stored/raw/chat text
+retains its Unicode and whitespace; searchable chunks retain exact source slices while excluding
+whitespace-only ranges. Local data-room DOCX, XLSX, and PPTX previews call the Office converter
+directly and therefore require LibreOffice.
 
 ### 10.4 Search
 
@@ -2293,7 +2316,7 @@ pins it to the loopback API.
 | `QUARRY_SEARCH_EMBEDDING_SECONDS` | 15; 1–60 per-request embedding deadline, including provider queue |
 | `QUARRY_DATA_ROOM_<NORMALIZED_DEAL_ID>` | optional server-side local data-room root |
 | `QUARRY_SOFFICE` | optional LibreOffice executable override |
-| `QUARRY_DOCUMENT_CONCURRENCY` | `8`; must be positive |
+| `QUARRY_DOCUMENT_CONCURRENCY` | `8`; must be positive; bounds synchronous batch processing and the durable document worker count separately |
 | `QUARRY_COMPLETED_JOB_RETENTION_SECONDS` | `600` |
 | `RUST_LOG` | tracing filter; defaults to Quarry/tower HTTP info |
 
@@ -2622,7 +2645,7 @@ router composition, schema migration and constraints, PostgreSQL transactions/co
 repositories, services, router contracts, deterministic hybrid overlap/single embedding,
 request/provider/read bounds, immutable-identity freshness, final access, independent query embeddings
 and provider cancellation,
-multipart boundaries, PDF/DOCX/XLSX/PPTX/image parsing and chunking, Office ZIP limits,
+multipart boundaries, PDF/DOCX/XLSX/PPTX/Markdown/text/image parsing and chunking, Office ZIP limits,
 graph-request preflight,
 OpenAI/WM mapping, stored previews, bounded declared and streamed template bodies,
 template service error mapping, template

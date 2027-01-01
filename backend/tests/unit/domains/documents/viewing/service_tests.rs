@@ -97,6 +97,33 @@ fn wraps_and_sanitizes_text_for_the_builtin_pdf_font() {
 }
 
 #[test]
+fn wraps_large_unbroken_words_at_utf8_boundaries() {
+    for character in ['a', 'é', '🏗'] {
+        let word = character.to_string().repeat(1_000_000);
+        let lines = wrap_pdf_text(&word);
+
+        assert_eq!(
+            lines.len(),
+            1_000_000usize.div_ceil(PDF_MAX_LINE_CHARACTERS)
+        );
+        assert_eq!(lines.concat(), word);
+        assert!(lines
+            .iter()
+            .all(|line| line.chars().count() <= PDF_MAX_LINE_CHARACTERS));
+    }
+}
+
+#[test]
+fn wrapping_preserves_word_spacing_and_blank_lines_at_line_boundaries() {
+    let full_line = "é".repeat(PDF_MAX_LINE_CHARACTERS);
+    let text = format!("  short\twords  \n\n\n{full_line}a next\n{full_line}\n");
+    assert_eq!(
+        wrap_pdf_text(&text),
+        vec!["short words", "", &full_line, "a next", &full_line]
+    );
+}
+
+#[test]
 fn office_preview_cache_is_bounded_and_evicts_the_oldest_entry() {
     let mut cache = OfficePreviewCache::default();
     for index in 0..=OFFICE_PREVIEW_CACHE_ENTRIES {
@@ -143,6 +170,14 @@ async fn image_and_office_previews_share_cache_and_preserve_shutdown_errors() {
         .push(Paragraph::default().push_text("Cached Office fallback"));
     let inputs = [
         (
+            preview_blob("notes.md", "text/markdown", b"# Cached Markdown".to_vec()),
+            "Text",
+        ),
+        (
+            preview_blob("notes.txt", "text/plain", b"Cached plain text".to_vec()),
+            "Text",
+        ),
+        (
             preview_blob("image.png", "image/png", png.into_inner()),
             "Image",
         ),
@@ -172,6 +207,26 @@ async fn image_and_office_previews_share_cache_and_preserve_shutdown_errors() {
             error,
             format!("{label} preview conversion is shutting down")
         );
+    }
+}
+
+#[tokio::test]
+async fn stored_markdown_and_plain_text_keep_original_text_and_render_without_office() {
+    let service = preview_service().await;
+    let text = "# José\r\n\n  - evidence\tvalue\n";
+    for (name, mime, kind) in [
+        ("notes.MD", "text/markdown", "md"),
+        ("notes.txt", "text/plain", "txt"),
+    ] {
+        let document = preview_blob(name, mime, format!("\u{feff}{text}").into_bytes());
+        let response = service.render_text(document.clone()).await.unwrap();
+        assert_eq!(response.file_name, name);
+        assert_eq!(response.source_kind, kind);
+        assert_eq!(response.text, text);
+        let pdf = service.render_pdf(document).await.unwrap();
+        validate_pdf_bytes(&pdf, "text preview").unwrap();
+        let extracted = pdf_extract::extract_text_from_mem(&pdf).unwrap();
+        assert!(extracted.contains("# Jos?") && extracted.contains("evidence"));
     }
 }
 

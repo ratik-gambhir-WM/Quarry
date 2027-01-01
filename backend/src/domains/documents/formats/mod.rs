@@ -3,6 +3,7 @@ pub mod image;
 pub mod pdf;
 pub mod powerpoint;
 pub mod spreadsheet;
+pub mod text;
 pub mod text_chunking;
 
 use std::{
@@ -15,10 +16,16 @@ use self::{
     pdf::{parse_pdf_by_bytes, PdfDocumentAssembly},
     powerpoint::{parse_powerpoint_chunks_from_bytes, PowerpointAssembly},
     spreadsheet::{parse_spreadsheet_chunks_from_bytes, SpreadsheetAssembly},
+    text::{parse_text_chunks_from_bytes, TextAssembly},
 };
 
 #[derive(Debug)]
 pub enum QuarryFile {
+    Text {
+        bytes: Vec<u8>,
+        path: Option<PathBuf>,
+        file_name: String,
+    },
     Pdf {
         bytes: Vec<u8>,
         path: Option<PathBuf>,
@@ -43,6 +50,7 @@ pub enum QuarryFile {
 
 #[derive(Debug)]
 pub enum ParsedQuarryFile {
+    Text(TextAssembly),
     Pdf(PdfDocumentAssembly),
     Docx(DocxAssembly),
     Powerpoint(PowerpointAssembly),
@@ -84,6 +92,12 @@ impl QuarryFile {
         }
 
         match self {
+            Self::Text {
+                bytes,
+                path,
+                file_name,
+            } => parse_text_chunks_from_bytes(&bytes, &file_name, path.as_deref(), deal_id)
+                .map(ParsedQuarryFile::Text),
             Self::Pdf {
                 bytes,
                 path,
@@ -140,6 +154,11 @@ impl QuarryFile {
             .ok_or_else(|| "invalid file format".to_string())?;
 
         match extension.as_str() {
+            "md" | "txt" => Ok(Self::Text {
+                bytes,
+                path,
+                file_name,
+            }),
             "pdf" => Ok(Self::Pdf {
                 bytes,
                 path,
