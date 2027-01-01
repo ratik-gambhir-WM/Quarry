@@ -115,6 +115,10 @@ impl DocumentIngestionService {
         }
     }
 
+    pub(super) fn max_concurrent_documents(&self) -> usize {
+        self.max_concurrent_documents
+    }
+
     pub(crate) async fn admit_deal(
         &self,
         deal: &str,

@@ -20,32 +20,37 @@ pub struct DocumentJobService {
 impl DocumentJobService {
     pub fn new(ingestion: Arc<DocumentIngestionService>, retention: Duration) -> Self {
         let queue = ingestion.queue();
-        let weak = Arc::downgrade(&ingestion);
-        let worker = queue.clone();
-        tokio::spawn(async move {
-            let mut maintenance = tokio::time::Instant::now();
-            loop {
-                let Some(ingestion) = weak.upgrade() else {
-                    break;
-                };
-                if tokio::time::Instant::now() >= maintenance {
-                    let seconds = u32::try_from(retention.as_secs()).unwrap_or(u32::MAX);
-                    if worker.prune(seconds).await.is_err() {
-                        tracing::warn!(category = "storage", "document retention unavailable");
+        for worker_index in 0..ingestion.max_concurrent_documents() {
+            let weak = Arc::downgrade(&ingestion);
+            let worker = queue.clone();
+            tokio::spawn(async move {
+                let mut maintenance = tokio::time::Instant::now();
+                loop {
+                    let Some(ingestion) = weak.upgrade() else {
+                        break;
+                    };
+                    // Only one worker owns retention maintenance.
+                    if worker_index == 0 && tokio::time::Instant::now() >= maintenance {
+                        let seconds = u32::try_from(retention.as_secs()).unwrap_or(u32::MAX);
+                        if worker.prune(seconds).await.is_err() {
+                            tracing::warn!(category = "storage", "document retention unavailable");
+                        }
+                        maintenance = tokio::time::Instant::now() + Duration::from_secs(60);
                     }
-                    maintenance = tokio::time::Instant::now() + Duration::from_secs(60);
-                }
-                match worker.claim(None).await {
-                    Ok(Some(claim)) => {
-                        let _ = ingestion.process_claim(claim).await;
+                    match worker.claim(None).await {
+                        Ok(Some(claim)) => {
+                            let _ = ingestion.process_claim(claim).await;
+                        }
+                        Ok(None) => {}
+                        Err(_) => {
+                            tracing::warn!(category = "storage", "document claim unavailable")
+                        }
                     }
-                    Ok(None) => {}
-                    Err(_) => tracing::warn!(category = "storage", "document claim unavailable"),
+                    drop(ingestion);
+                    tokio::time::sleep(Duration::from_millis(200)).await;
                 }
-                drop(ingestion);
-                tokio::time::sleep(Duration::from_millis(200)).await;
-            }
-        });
+            });
+        }
         Self { ingestion, queue }
     }
     pub async fn start(

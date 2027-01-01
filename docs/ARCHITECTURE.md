@@ -1887,7 +1887,13 @@ repositories map the resulting client error to their storage error at the reposi
   Template JSON parsing and bounded response serialization run on the blocking pool, retaining
   the shared two-operation capacity permit until processing finishes even if its request is dropped.
   Independent-slide preparation and asynchronous provider/database concurrency remain unchanged.
-- Document batch ingestion retains bounded unordered concurrency, default eight. Search retains
+- Document batch ingestion retains bounded unordered concurrency, default eight. Durable document
+  processing uses the same `QUARRY_DOCUMENT_CONCURRENCY` limit as a fixed set of claim workers,
+  so separate uploaded files can parse, classify, embed and publish concurrently. Each worker
+  claims its next job only after finishing its current attempt; one worker owns retention
+  maintenance. Existing database-clock leases, claim tokens, authorization and the shared
+  two-request provider semaphore remain in force. The UI admits up to three jobs concurrently.
+  Search retains
   four bounded deal pipelines and eight SQL reads; hybrid admission/embedder bounds are unchanged.
 - Per-identity async locks and the two-conversion/45-second LibreOffice bounds remain. The
   template facade's process-local mutation mutex was removed with the graph projection; SQL
@@ -2310,7 +2316,7 @@ pins it to the loopback API.
 | `QUARRY_SEARCH_EMBEDDING_SECONDS` | 15; 1–60 per-request embedding deadline, including provider queue |
 | `QUARRY_DATA_ROOM_<NORMALIZED_DEAL_ID>` | optional server-side local data-room root |
 | `QUARRY_SOFFICE` | optional LibreOffice executable override |
-| `QUARRY_DOCUMENT_CONCURRENCY` | `8`; must be positive |
+| `QUARRY_DOCUMENT_CONCURRENCY` | `8`; must be positive; bounds synchronous batch processing and the durable document worker count separately |
 | `QUARRY_COMPLETED_JOB_RETENTION_SECONDS` | `600` |
 | `RUST_LOG` | tracing filter; defaults to Quarry/tower HTTP info |
 
