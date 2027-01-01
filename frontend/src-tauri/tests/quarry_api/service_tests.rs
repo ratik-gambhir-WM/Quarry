@@ -5,6 +5,13 @@ use super::*;
 #[test]
 fn restricts_proxy_paths_to_the_versioned_quarry_api() {
     assert!(validate_api_path("/api/v1/deals").is_ok());
+    for path in [
+        "/api/v1/connections/granola",
+        "/api/v1/connections/granola/notes?cursor=a%2Bb%2F%3D",
+        "/api/v1/deals/DEAL-1/granola/import",
+    ] {
+        assert!(validate_api_path(path).is_ok());
+    }
     assert!(validate_api_path("/api/v1/templates/previews?page=1").is_ok());
     assert!(validate_api_path("/api/v1/templates/template%2Fone").is_ok());
     assert!(validate_api_path("/api/v1/templates/import?mode=single").is_ok());

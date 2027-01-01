@@ -34,6 +34,8 @@ impl RepositoryError {
 
 #[derive(Debug, Error, PartialEq, Eq)]
 pub enum ServiceError {
+    #[error("{0}")]
+    ProviderForbidden(String),
     #[error("operation is not permitted")]
     Forbidden,
     #[error("invalid credentials or expired session")]

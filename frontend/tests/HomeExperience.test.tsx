@@ -80,10 +80,10 @@ describe("Home experience", () => {
     render(<SuggestedContentCard />);
     expect(screen.getByText("Sample content")).toBeTruthy();
     expect(screen.queryByRole("button")).toBeNull();
-    expect(screen.getByRole("tab", { name: "Working Papers" })).toBeTruthy();
-    screen.getByRole("tab", { name: "Recently Opened files" }).focus();
+    expect(screen.getByRole("tab", { name: "Working papers" })).toBeTruthy();
+    screen.getByRole("tab", { name: "Recently opened files" }).focus();
     await user.keyboard("{ArrowRight}");
-    expect(screen.getByRole("tab", { name: "Files to Review", selected: true })).toBeTruthy();
-    expect(screen.getByRole("tabpanel").getAttribute("aria-labelledby")).toBe(screen.getByRole("tab", { name: "Files to Review" }).id);
+    expect(screen.getByRole("tab", { name: "Files to review", selected: true })).toBeTruthy();
+    expect(screen.getByRole("tabpanel").getAttribute("aria-labelledby")).toBe(screen.getByRole("tab", { name: "Files to review" }).id);
   });
 });

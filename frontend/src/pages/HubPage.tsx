@@ -6,10 +6,10 @@ import { WorkspaceHomeShell } from "../components/hub/WorkspaceHomeShell";
 export function HubPage() {
   return (
     <WorkspaceHomeShell header={<WorkspaceHeader title="Home" />}>
-      <div className="mx-auto flex w-full max-w-[960px] flex-col gap-6 pb-10">
-        <div className="space-y-2">
-          <h2 className="type-h1 text-on-surface">Your workspace</h2>
-          <p className="type-body-sm text-on-surface-variant">
+      <div className="mx-auto flex w-full min-w-0 max-w-[960px] flex-col gap-8 pb-10">
+        <div className="flex flex-col gap-2">
+          <h2 className="type-h1 text-balance text-on-surface">Your workspace</h2>
+          <p className="type-body-sm max-w-prose text-pretty text-on-surface-variant">
             Pick up where you left off. Your active deals, all in one place.
           </p>
         </div>

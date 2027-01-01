@@ -219,7 +219,7 @@ export function EmptyState(props: EmptyStateProps) {
           />
           <span
             className={cn(
-              "relative flex items-center justify-center rounded-2xl bg-muted text-muted-foreground ring-1 ring-border",
+              "relative flex items-center justify-center rounded-2xl bg-surface-container-low text-on-surface-variant ring-1 ring-border",
               SIZE_TILE_CLASS[size],
               isError && "text-destructive",
             )}

@@ -1,10 +1,12 @@
-import { ArrowUpRight, BriefcaseBusiness } from "lucide-react";
+import { ArrowRight, ArrowUpRight, BriefcaseBusiness, Inbox } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useWorkspace } from "../../../app/WorkspaceProvider";
 import { codeLabel, isTerminalDealStatus, partyNames } from "../../../data/dealModel";
 import { getDealRoomPath } from "../../../data/workspace";
 import { formatShortUtcDate } from "../../../lib/formatters";
+import { EmptyState } from "../../empty-state";
 import { Badge } from "../../ui/badge";
+import { Button } from "../../ui/button";
 import { Skeleton } from "../../ui/skeleton";
 import { WorkspaceCard } from "../WorkspaceCard";
 
@@ -15,15 +17,17 @@ export function ActiveDealsCards() {
   return (
     <section aria-labelledby="active-deals-title" className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <h2 id="active-deals-title" className="text-[15px] font-medium text-on-surface">Active deals</h2>
+        <div className="flex items-center gap-2">
+          <h2 id="active-deals-title" className="text-[15px] font-medium leading-6 tracking-tight text-on-surface">Active deals</h2>
           {dealsResource.status === "success" ? (
-            <span className="text-[12px] tabular-nums text-muted">{activeDeals.length}</span>
+            <span className="inline-flex min-w-6 items-center justify-center rounded-md bg-surface-container-high px-1.5 py-0.5 text-[12px] leading-5 tabular-nums text-muted">{activeDeals.length}</span>
           ) : null}
         </div>
-        <Link className="rounded-sm text-[13px] font-medium text-primary outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(hover:hover)]:hover:underline active:opacity-70" state={navigationState} to="/hub/deals">
-          View all deals <ArrowUpRight aria-hidden="true" className="ml-1 inline size-3.5" />
-        </Link>
+        <Button asChild variant="ghost" size="sm" className="group text-primary duration-[var(--motion-content)] ease-[var(--ease-out-expo)] focus-visible:transition-none motion-reduce:transition-none">
+          <Link state={navigationState} to="/hub/deals">
+            View all deals <ArrowRight aria-hidden="true" className="size-3.5 transition-transform duration-[var(--motion-content)] ease-[var(--ease-out-expo)] [@media(hover:hover)]:group-hover:translate-x-0.5 group-focus-visible:transition-none motion-reduce:transition-none" />
+          </Link>
+        </Button>
       </div>
 
       {dealsResource.status === "loading" ? (
@@ -38,11 +42,12 @@ export function ActiveDealsCards() {
           <p className="text-[13px] leading-6 text-muted">Active deals are unavailable. Use Retry above to load your workspace.</p>
         </WorkspaceCard>
       ) : activeDeals.length === 0 ? (
-        <WorkspaceCard className="flex flex-col items-center gap-3 px-6 py-10 text-center" radius="small">
-          <BriefcaseBusiness aria-hidden="true" className="size-6 text-muted" />
-          <h3 className="text-[16px] font-medium text-on-surface">No active deals yet</h3>
-          <p className="max-w-sm text-[13px] leading-6 text-muted">Open Deals to create a deal or review your completed work.</p>
-        </WorkspaceCard>
+        <EmptyState
+          className="w-full max-w-none py-12 [&_p]:max-w-[34ch]"
+          icon={<Inbox aria-hidden="true" className="size-6" />}
+          title="No active deals yet"
+          description="Open Deals to create a deal or review your completed work."
+        />
       ) : (
         <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {activeDeals.map(({ room, portfolio }) => (

@@ -8,6 +8,7 @@ use std::{
 };
 
 use axum::http::HeaderValue;
+use base64::Engine;
 
 const DEFAULT_API_PORT: u16 = 3001;
 const DEFAULT_REQUEST_TIMEOUT_SECONDS: u64 = 120;
@@ -39,6 +40,39 @@ impl fmt::Debug for SecretString {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str("[REDACTED]")
     }
+}
+
+#[derive(Clone)]
+pub struct GranolaEncryptionKey([u8; 32]);
+
+impl GranolaEncryptionKey {
+    pub fn bytes(&self) -> &[u8; 32] {
+        &self.0
+    }
+}
+
+impl fmt::Debug for GranolaEncryptionKey {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str("[REDACTED]")
+    }
+}
+
+fn parse_granola_key(
+    values: &HashMap<String, String>,
+) -> Result<Option<GranolaEncryptionKey>, String> {
+    let Some(key) = values.get("QUARRY_GRANOLA_ENCRYPTION_KEY") else {
+        return Ok(None);
+    };
+    let invalid = || {
+        "QUARRY_GRANOLA_ENCRYPTION_KEY must be standard base64 encoding of 32 random bytes"
+            .to_string()
+    };
+    let bytes = base64::prelude::BASE64_STANDARD
+        .decode(key.trim())
+        .map_err(|_| invalid())?;
+    Ok(Some(GranolaEncryptionKey(
+        bytes.try_into().map_err(|_| invalid())?,
+    )))
 }
 
 #[derive(Clone, Debug)]
@@ -109,6 +143,7 @@ pub struct PromptConfig {
 
 #[derive(Clone, Debug)]
 pub struct AppConfig {
+    pub granola_encryption_key: Option<GranolaEncryptionKey>,
     pub http: HttpConfig,
     pub postgres: PostgresConfig,
     pub embeddings: EmbeddingConfig,
@@ -144,6 +179,7 @@ impl AppConfig {
         let openai = parse_openai_config(&values, embeddings.vector_dimension)?;
 
         Ok(Self {
+            granola_encryption_key: parse_granola_key(&values)?,
             http: parse_http_config(&values)?,
             postgres: parse_postgres_config(&values)?,
             embeddings,
@@ -161,6 +197,7 @@ impl AppConfig {
 impl Default for AppConfig {
     fn default() -> Self {
         Self {
+            granola_encryption_key: None,
             http: HttpConfig {
                 bind_address: SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), DEFAULT_API_PORT),
                 cors_origins: DEFAULT_CORS_ORIGINS

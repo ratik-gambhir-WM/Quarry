@@ -1,6 +1,28 @@
 use super::*;
 
 #[test]
+fn granola_configuration_is_optional_validated_and_redacted() {
+    let valid = "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=";
+    let config =
+        crate::integration_support::config([("QUARRY_GRANOLA_ENCRYPTION_KEY", valid)]).unwrap();
+    assert_eq!(
+        config.granola_encryption_key.as_ref().unwrap().bytes(),
+        &[7; 32]
+    );
+    assert!(!format!("{config:?}").contains(valid));
+    for invalid in ["", "not-base64", "YQ=="] {
+        let error =
+            crate::integration_support::config([("QUARRY_GRANOLA_ENCRYPTION_KEY", invalid)])
+                .unwrap_err();
+        assert!(error.starts_with("QUARRY_GRANOLA_ENCRYPTION_KEY must be"));
+        if !invalid.is_empty() {
+            assert!(!error.contains(invalid));
+        }
+    }
+    assert!(AppConfig::default().granola_encryption_key.is_none());
+}
+
+#[test]
 fn default_config_is_local_and_has_a_timeout() {
     let config = AppConfig::default();
 

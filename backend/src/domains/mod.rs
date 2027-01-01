@@ -2,6 +2,7 @@ pub mod assistant;
 pub mod data_rooms;
 pub mod deals;
 pub mod documents;
+pub mod integrations;
 pub mod research;
 pub mod summaries;
 pub mod system;

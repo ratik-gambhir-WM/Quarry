@@ -133,6 +133,21 @@ export function createTauriQuarryApi(transport: TauriTransport): QuarryApi {
   }
 
   return {
+    async granola() {
+      const { createGranolaApi } = await import("./granolaApi");
+      return createGranolaApi(
+        <T>(
+          method: "GET" | "POST" | "PATCH" | "DELETE",
+          path: string,
+          body?: unknown,
+        ): Promise<T> => {
+          if (method === "GET") return transport.get<T>(path);
+          if (method === "DELETE")
+            return transport.delete(path).then(() => undefined as T);
+          return transport.post<T>(path, body);
+        },
+      );
+    },
     ...createDealMembershipApi(
       <T>(
         method: "GET" | "POST" | "PATCH" | "DELETE",

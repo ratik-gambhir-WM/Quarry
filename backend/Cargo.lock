@@ -2475,6 +2475,7 @@ dependencies = [
  "regex",
  "reqwest",
  "rig-core",
+ "ring",
  "roxmltree",
  "serde",
  "serde_json",

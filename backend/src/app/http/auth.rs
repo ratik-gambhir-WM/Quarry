@@ -78,6 +78,7 @@ pub(crate) async fn authenticate(
                     Capability::Read
                 } else if path.ends_with("/documents/process")
                     || path.ends_with("/documents/process_file")
+                    || path.ends_with("/granola/import")
                 {
                     Capability::Upload
                 } else if path.ends_with("/archive") {
@@ -113,6 +114,7 @@ pub(crate) async fn authenticate(
                     .await?;
                 if !path.ends_with("/documents/process")
                     && !path.ends_with("/documents/process_file")
+                    && !path.ends_with("/granola/import")
                 {
                     admission = Some(boundary.access.policy().lifecycle().admit(deal).await);
                 }

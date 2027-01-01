@@ -14,6 +14,8 @@ struct ErrorBody {
 
 #[derive(Debug, Error)]
 pub enum AppError {
+    #[error("{0}")]
+    ProviderForbidden(String),
     #[error("note content exceeds size limit")]
     PayloadTooLarge,
     #[error("content-type must be application/json")]
@@ -54,6 +56,7 @@ impl From<crate::shared::error::ServiceError> for AppError {
     fn from(error: crate::shared::error::ServiceError) -> Self {
         use crate::shared::error::ServiceError;
         match error {
+            ServiceError::ProviderForbidden(message) => Self::ProviderForbidden(message),
             ServiceError::Forbidden => Self::Forbidden,
             ServiceError::Unauthorized => Self::Unauthorized,
             ServiceError::RateLimited => Self::RateLimited,
@@ -72,6 +75,7 @@ impl IntoResponse for AppError {
         let unavailable = matches!(&self, Self::Unavailable(message) if message == "save queue capacity exhausted");
         let limited = matches!(self, Self::RateLimited);
         let (status, message) = match self {
+            Self::ProviderForbidden(message) => (StatusCode::FORBIDDEN, message),
             Self::PayloadTooLarge => (
                 StatusCode::PAYLOAD_TOO_LARGE,
                 "note content exceeds size limit".into(),

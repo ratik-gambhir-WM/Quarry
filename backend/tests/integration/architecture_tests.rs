@@ -155,7 +155,7 @@ fn domains_and_adapters_preserve_dependency_direction() {
     }
 
     for (path, source) in rust_sources("src/domains") {
-        let is_request_layer = is_handler_source(&path) || path.ends_with("route.rs");
+        let is_request_layer = is_handler_source(&path, &source) || path.ends_with("route.rs");
         if is_request_layer {
             assert!(
                 !source.contains("::repository") && !source.contains("repository::"),
@@ -237,6 +237,7 @@ fn domain_routers_bind_feature_state_before_composition() {
 #[test]
 fn cross_domain_imports_do_not_reach_private_layers() {
     let domain_names = [
+        "integrations",
         "assistant",
         "data_rooms",
         "deals",
@@ -313,7 +314,7 @@ fn document_attachment_check_is_one_explicit_cross_context_query() {
 #[test]
 fn template_domain_keeps_sql_and_http_ownership_explicit() {
     for (path, source) in rust_sources("src/domains/templates/slide_templates") {
-        if !is_handler_source(&path) && !path.ends_with("/route.rs") {
+        if !is_handler_source(&path, &source) && !path.ends_with("/route.rs") {
             assert!(
                 !source.contains("axum::") && !source.contains("StatusCode"),
                 "reusable template mechanism depends on HTTP: {path}"
@@ -328,14 +329,24 @@ fn template_domain_keeps_sql_and_http_ownership_explicit() {
     }
 }
 
-fn is_handler_source(path: &str) -> bool {
-    path.ends_with("/handler.rs") || path.ends_with("_handler.rs") || path.contains("/handler/")
+fn is_request_validation_source(path: &str, source: &str) -> bool {
+    path.ends_with("/validate.rs")
+        && (source.contains("app::http")
+            || source.contains("AppError")
+            || source.contains("AppResult"))
+}
+
+fn is_handler_source(path: &str, source: &str) -> bool {
+    path.ends_with("/handler.rs")
+        || path.ends_with("_handler.rs")
+        || path.contains("/handler/")
+        || is_request_validation_source(path, source)
 }
 
 #[test]
 fn http_types_and_errors_stay_in_the_handler_layer() {
     for (path, source) in rust_sources("src/domains") {
-        if is_handler_source(&path) {
+        if is_handler_source(&path, &source) {
             continue;
         }
         assert!(
@@ -360,6 +371,29 @@ fn product_services_do_not_reach_handler_owned_validation() {
                 && !source.contains("::upload::"),
             "product service depends on the HTTP handler layer: {path}"
         );
+    }
+}
+
+#[test]
+fn request_validation_helpers_stay_in_the_handler_layer() {
+    for (path, source) in rust_sources("src/domains") {
+        if !is_request_validation_source(&path, &source) {
+            continue;
+        }
+        for layer in ["service.rs", "repository.rs", "model.rs", "route.rs"] {
+            let consumer = Path::new(&path).with_file_name(layer);
+            if !consumer.is_file() {
+                continue;
+            }
+            let source = fs::read_to_string(&consumer).unwrap();
+            assert!(
+                !source.contains("super::validate")
+                    && !source.contains("validate::")
+                    && !source.contains("validate as "),
+                "{} must leave request-validation calls in handlers",
+                consumer.display()
+            );
+        }
     }
 }
 

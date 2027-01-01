@@ -35,6 +35,7 @@ use crate::{
         identity::{
             self, access::ResourceAccess, repository::IdentityRepository, service::IdentityService,
         },
+        integrations::granola::{self, repository::GranolaRepository, service::GranolaService},
         notebooks::{self, NotebookPipeline, NotebookRepository, NotebookService},
         research::{
             self,
@@ -304,6 +305,11 @@ pub(crate) fn assemble_api_routes(
         document_ingestion.clone(),
         config.documents.completed_job_retention,
     ));
+    let granola = Arc::new(GranolaService::new(
+        GranolaRepository::new(postgres.clone(), document_ingestion.queue()),
+        crate::adapters::granola::GranolaClient::new(http),
+        config.granola_encryption_key.as_ref(),
+    ));
     let search_embeddings =
         config
             .openai
@@ -349,6 +355,7 @@ pub(crate) fn assemble_api_routes(
     );
     deletions.resume_pending();
     let protected = Router::new()
+        .merge(granola::route::routes(granola))
         .merge(identity::route::protected(identity.clone()))
         .merge(deals::route::routes(deals))
         .merge(deals::deletion::route::routes(deletions))

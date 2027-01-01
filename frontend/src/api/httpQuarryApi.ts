@@ -14,6 +14,10 @@ import { httpSummarizeApi } from "./http/summarize";
 export { BackendApiError } from "./http/transport";
 
 export const httpQuarryApi: QuarryApi = {
+  async granola() {
+    const { createGranolaApi } = await import("./granolaApi");
+    return createGranolaApi(requestPrivateJson);
+  },
   ...httpAuthApi,
   ...httpCompaniesApi,
   ...httpDealsApi,

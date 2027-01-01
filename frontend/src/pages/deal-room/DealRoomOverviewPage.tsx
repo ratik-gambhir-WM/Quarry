@@ -1,4 +1,5 @@
 import { DealTimelineView } from "../../components/deal-room/DealTimelineView";
+import { GranolaDealPanel } from "../../components/granola/GranolaDealPanel";
 import { KeyDealMeetings } from "../../components/deal-room/KeyDealMeetings";
 import { DealMembersPanel } from "../../components/deal-room/DealMembersPanel";
 import { DealActivity } from "../../components/deal-room/DealActivity";
@@ -62,19 +63,19 @@ export function DealRoomOverviewPage() {
           : "mx-auto flex w-full max-w-[1440px] flex-col gap-6 pb-10"}
       >
         {activeOverviewSection === "activity" ? (
-          deal.persisted ? (
-            <DealActivity key={deal.room.id} dealId={deal.room.id} />
-          ) : (
-            <DealTimelineView
-              deal={deal.room}
-              events={timelineItems}
-              onEventsChange={setTimelineItems}
-            />
-          )
+          <DealTimelineView
+            deal={deal.room}
+            events={timelineItems}
+            onEventsChange={setTimelineItems}
+            activityPanel={deal.persisted ? <>
+              <GranolaDealPanel deal={deal} showNotes />
+              <DealActivity key={deal.room.id} dealId={deal.room.id} />
+            </> : undefined}
+          />
         ) : activeOverviewSection === "site-visits" ? (
           <DealTimelineView
             title="Site Visits"
-            activityPanel={<KeyDealMeetings events={timelineItems} />}
+            activityPanel={<KeyDealMeetings events={timelineItems} deal={deal} />}
             deal={deal.room}
             events={timelineItems}
             onEventsChange={setTimelineItems}
