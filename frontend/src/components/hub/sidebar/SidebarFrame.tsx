@@ -63,10 +63,11 @@ export function SidebarFrame({
       }`}
     >
       <div className="flex h-full min-h-0 w-full flex-col">
+        {/* Share a centre line with the main rail: its 8px margin, 1px border and 40px height. */}
         <div
           className={
             alignedHeader
-              ? `relative flex h-12 shrink-0 items-center gap-2 ${
+              ? `relative mt-[9px] flex h-10 shrink-0 items-center gap-2 ${
                   collapsed ? "px-2" : "px-4"
                 }`
               : `flex shrink-0 items-center gap-2 pt-4 ${collapsed ? "px-2" : "px-4"}`

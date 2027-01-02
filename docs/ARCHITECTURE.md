@@ -368,8 +368,9 @@ and compact corners, with a searchable, expandable Key Questions list. Deals kee
 remain reachable. Search opens a collision-aware popover with a full-width field, and Escape or
 Close clears the filter and restores trigger focus. It distinguishes initial loading, request failure,
 an empty portfolio, and a filtered-to-empty result; table text and headers align left for easier comparison. Dialog, empty,
-and error content widths use explicit rem limits: the custom `--spacing-sm/md/lg/xl` tokens collide
-with Tailwind's named `max-w-*` utilities. The profile subtitle uses the actual deal context when
+and error content widths use explicit rem limits or the named `max-w-xs` to `max-w-xl` utilities; the
+theme declares matching `--max-width-*` values because the custom `--spacing-sm/md/lg/xl` tokens would
+otherwise capture those names. The profile subtitle uses the actual deal context when
 provided, otherwise “Your workspace,” rather than a fixture-backed deal name.
 
 The product tree is wrapped in `UserProvider`, backed by one session store with an origin-scoped
@@ -717,8 +718,9 @@ global state or query-cache library.
   Deal Room tabs and both Deliverables headers occupy the same fixed-height `WorkspaceMain` header
   rail and bottom divider inside the persistent `WorkspaceShell`. The overview
   section enables Overview, Deal Activity, Site Visits, File Summary, Scope, Team, and Search documents.
-  Deal Activity keeps the editable session calendar and displays a personal Granola notes browser
-  immediately below it for saved deals, followed by persisted activity through a Quarry-themed Stealth activity
+  Deal Activity keeps the editable session calendar and displays a flat, divided list of personal
+  Granola notes immediately below it for saved deals. It starts with five notes, and each row opens the
+  import dialog for that note. It is followed by persisted activity through a Quarry-themed Stealth activity
   feed with day groups, event icons, exact timestamp labels, and a responsive timeline. Icons use
   semantic colors: green for uploads/additions/creation, red for removal/deletion, amber for edits,
   purple for ownership transfers, and blue for other history; action labels retain the meaning
@@ -769,7 +771,7 @@ global state or query-cache library.
   The File type column displays this artwork in place of visible type text, retaining a
   screen-reader type label; the File column shows only the filename, with folder context in
   its tooltip and no folder/uploader subtitle.
-  Grid headers and file metadata values are centered within their columns.
+  Grid headers and file metadata values align left, and the File header sits over the file names.
   The same format resolver supplies the type labels/filter, including Markdown, images,
   presentations, and text; official artwork provenance and license are retained alongside the
   assets under `frontend/src/assets/file-types/fluent/`. No runtime third-party icon requests or
@@ -859,6 +861,12 @@ the same dark-blue token as Chat Send. Shared Radix menus/selects and Base UI se
 use that dark blue with white labels, descriptions, icons and checkmarks; destructive menu
 actions retain their error treatment. The retained dark palette changes tokens rather than
 component structure, but is currently disabled by `DARK_THEME_ENABLED` in `useThemeMode.tsx`.
+
+Corner radii ascend from one `--radius` base (`md` 8px, `lg` 10px, `xl` 14px), so 28–36px controls
+render as rounded rectangles. Both shared button families use 13px labels with 12px side padding at
+the default 32px height and 12px labels at 28px. Feature code uses those buttons instead of
+hand-built ones. Product native selects add `native-select` to draw the chevron inside the field padding. The
+sidebar header and the 40px main rail share one centre line.
 
 Deal Resources maps persisted HTTPS SOW, fact-sheet, SharePoint, and request-list URLs to external
 links and keeps each resource icon, title, and availability badge on one horizontal row; only an
@@ -996,8 +1004,8 @@ the content hook also cancels when the preference changes. Native animation supp
 These controls are shared by the web and desktop UI; they do not alter the transport boundary.
 
 The Assistant keeps the 40-pixel `WorkspaceHeader` rail and its `Assistant` title, and
-uses Assistant-only, text-only Deal Hub and Chat tabs in a connected rounded track with a
-sliding navy pill and white selected text, matching the Data Room sidebar switcher. Chat is initially active and contains the
+uses Assistant-only, text-only Deal Hub and Chat tabs in a connected full-width rounded track with a sliding
+navy indicator and white selected text, matching the Data Room sidebar switcher. Chat is initially active and contains the
 persisted previous-chat list plus a New chat action backed by the remote thread runtime; selecting
 a previous chat shows a message-history skeleton until its stored messages load. Deal
 Hub swaps the same sidebar body to the normal home navigation without changing the Assistant URL

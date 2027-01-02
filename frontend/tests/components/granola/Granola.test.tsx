@@ -151,15 +151,32 @@ it("links disconnected users to the Integrations tab", async () => {
 it("lists notes inline, pages without duplicates, and confirms the selected note", async () => {
   api.listGranolaNotes.mockResolvedValueOnce({ items: [firstNote], nextCursor: "cursor" }).mockResolvedValueOnce({ items: [firstNote, { ...firstNote, id: "two", title: null, ownerName: null }], nextCursor: null });
   mount(<GranolaDealPanel deal={savedDeal()} showNotes />);
-  await screen.findByRole("radio", { name: /Meeting summary/ });
-  await userEvent.click(screen.getByRole("button", { name: "Load more" }));
+  await screen.findByRole("button", { name: /Meeting summary/ });
+  await userEvent.click(screen.getByRole("button", { name: "Show more notes" }));
   expect(await screen.findByText("Untitled note")).toBeTruthy();
-  expect(screen.getAllByRole("radio")).toHaveLength(2);
+  expect(screen.getAllByRole("listitem")).toHaveLength(2);
   expect(api.listGranolaNotes).toHaveBeenLastCalledWith("cursor");
-  await userEvent.click(screen.getByRole("radio", { name: /Untitled note/ }));
-  await userEvent.click(screen.getByRole("button", { name: "Import from Granola" }));
+  const row = screen.getByRole("button", { name: /Untitled note/ });
+  await userEvent.click(row);
   expect(within(screen.getByRole("dialog")).getByText("Untitled note")).toBeTruthy();
   expect(screen.getByText(/sent to OpenAI/)).toBeTruthy();
+  expect(api.importGranolaNote).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  await vi.waitFor(() => expect(document.activeElement).toBe(row));
+});
+
+it("reveals already loaded notes before requesting another page", async () => {
+  const items = Array.from({ length: 16 }, (_, index) => ({ ...firstNote, id: `note-${index}`, title: `Meeting ${index}` }));
+  api.listGranolaNotes.mockResolvedValueOnce({ items, nextCursor: "cursor" }).mockResolvedValueOnce({ items: [{ ...firstNote, id: "last" }], nextCursor: null });
+  mount(<GranolaDealPanel deal={savedDeal()} showNotes />);
+  const more = await screen.findByRole("button", { name: "Show more notes" });
+  expect(screen.getAllByRole("listitem")).toHaveLength(5);
+  await userEvent.click(more);
+  expect(screen.getAllByRole("listitem")).toHaveLength(15);
+  expect(api.listGranolaNotes).toHaveBeenCalledOnce();
+  await userEvent.click(more);
+  await vi.waitFor(() => expect(screen.getAllByRole("listitem")).toHaveLength(17));
+  expect(screen.queryByRole("button", { name: "Show more notes" })).toBeNull();
 });
 
 it("shows finished-summary guidance for an empty list and retries note errors", async () => {

@@ -53,7 +53,7 @@ export function DataRoomToolsProvider({ active = true, children, dealId, email }
     <ToolsContext.Provider value={active ? { launch, registry } : null}>
       {children}
       {active ? (
-        <div className="fixed bottom-4 right-4 z-50 lg:hidden">
+        <div className="fixed right-4 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-50 lg:hidden">
           <DataRoomToolsDial />
         </div>
       ) : null}

@@ -1,4 +1,5 @@
 import { DealAccessBoundary } from "../components/deal-room/DealAccessBoundary";
+import { DealLoadError } from "../components/deal-room/DealLoadError";
 import { useCallback, useMemo, useState, useSyncExternalStore } from "react";
 import { createRequestResource } from "../data/requests/requestResource";
 import {
@@ -102,24 +103,11 @@ export function DealRoomPage() {
 
   if (!deal && dealsResource.status === "error") {
     return (
-      <section
-        className="flex min-h-screen items-center justify-center p-8"
-        role="alert"
-      >
-        <div className="max-w-[32rem] rounded-xl border border-outline-variant bg-surface-container-lowest p-6 text-center">
-          <h1 className="text-lg font-semibold text-text-main">
-            Deal unavailable
-          </h1>
-          <p className="mt-2 text-sm text-muted">{dealsResource.message}</p>
-          <button
-            className="mt-4 rounded-full bg-action px-4 py-2 text-sm font-semibold text-on-action"
-            onClick={retryDeals}
-            type="button"
-          >
-            Retry
-          </button>
-        </div>
-      </section>
+      <DealLoadError
+        message={dealsResource.message}
+        onRetry={retryDeals}
+        title="Deal unavailable"
+      />
     );
   }
 
@@ -181,13 +169,12 @@ function DealRoomLookup({ id }: { id: string }) {
   );
   if (result.status === "error")
     return (
-      <section role="alert" className="p-8">
-        <h1>Deal unavailable</h1>
-        <p>{result.message}</p>
-        <button type="button" onClick={resource.refresh}>
-          Retry deal
-        </button>
-      </section>
+      <DealLoadError
+        actionLabel="Retry deal"
+        message={result.message}
+        onRetry={resource.refresh}
+        title="Deal unavailable"
+      />
     );
 
   return <WorkspacePageSkeleton label="Loading deal" />;

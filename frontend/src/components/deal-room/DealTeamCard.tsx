@@ -1,5 +1,5 @@
 import { useId, useRef, useState } from "react";
-import { Pencil, UsersRound } from "lucide-react";
+import { UsersRound } from "lucide-react";
 import { runtime } from "@quarry/runtime";
 import type { DealTeam } from "../../contracts/dealMemberships";
 import { Button } from "../ui/stealth/button";
@@ -28,7 +28,7 @@ export function DealTeamCard({ team, canManage, pending, mutate, dealId, onConfi
           <h2 className="deal-team-name">{team.name}</h2>
           <p className="deal-team-count">{team.userIds.length} {team.userIds.length === 1 ? "member" : "members"} assigned</p>
         </div>
-        {canManage ? <CollapsibleTrigger variant="inline" className="deal-team-manage" disabled={pending}><span className="inline-flex items-center gap-1.5"><Pencil size={13} aria-hidden="true" />Manage team</span></CollapsibleTrigger> : null}
+        {canManage ? <CollapsibleTrigger variant="inline" className="deal-team-manage" disabled={pending}>Manage team</CollapsibleTrigger> : null}
       </div>
       {canManage ? <CollapsiblePanel contentClassName="deal-team-editor">
         <form onSubmit={(event) => {

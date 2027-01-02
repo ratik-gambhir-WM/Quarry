@@ -32,7 +32,7 @@ export function FormField({
   const Control = isPassword ? PasswordField : Input;
   return (
     <div className="space-y-xs">
-      <div className="flex items-center justify-between gap-sm px-xs">
+      <div className="flex items-center justify-between gap-sm">
         <label className="type-label text-on-surface-variant" htmlFor={id}>
           {label}
         </label>

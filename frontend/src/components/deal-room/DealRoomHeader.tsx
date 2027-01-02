@@ -71,7 +71,7 @@ export function DealRoomHeader({
                   ? section.label
                   : `${section.label}, coming soon`
               }
-              className="relative h-full border-b-2 border-transparent px-1 text-[12px] font-semibold data-[state=active]:border-primary data-[state=active]:text-primary"
+              className="relative h-full border-y-2 border-transparent px-1 text-[12px] font-semibold data-[state=active]:border-b-primary data-[state=active]:text-primary"
               disabled={!section.enabled}
               key={section.value}
               title={section.enabled ? undefined : "Coming soon"}

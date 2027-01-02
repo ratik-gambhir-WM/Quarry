@@ -11,7 +11,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
 import { Textarea } from "../components/ui/textarea";
 
-const tabClassName = "min-h-11 border-b-2 border-transparent px-1 text-sm font-medium data-[state=active]:border-primary data-[state=active]:text-primary";
+const tabClassName = "min-h-11 border-b-2 border-transparent px-0 text-sm font-medium data-[state=active]:border-primary data-[state=active]:text-primary";
 
 export function AccountPage() {
   const { user, logout } = useUser();
@@ -125,7 +125,7 @@ export function AccountPage() {
               <div className="min-w-0 space-y-6" aria-describedby="writing-preview-note">
                 <div className="grid gap-5 sm:grid-cols-2">
                   <div className="space-y-2">
-                    <label htmlFor="writing-tone" className="text-sm font-medium text-text-main">Tone</label>
+                    <label htmlFor="writing-tone" className="block text-sm font-medium text-text-main">Tone</label>
                     <Select value={tone} onValueChange={setTone}>
                       <SelectTrigger id="writing-tone" className="w-full bg-surface-container-lowest"><SelectValue /></SelectTrigger>
                       <SelectContent>
@@ -136,7 +136,7 @@ export function AccountPage() {
                     </Select>
                   </div>
                   <div className="space-y-2">
-                    <label htmlFor="writing-length" className="text-sm font-medium text-text-main">Response length</label>
+                    <label htmlFor="writing-length" className="block text-sm font-medium text-text-main">Response length</label>
                     <Select value={length} onValueChange={setLength}>
                       <SelectTrigger id="writing-length" className="w-full bg-surface-container-lowest"><SelectValue /></SelectTrigger>
                       <SelectContent>

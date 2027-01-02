@@ -8,6 +8,8 @@ import { useLocation } from "react-router-dom";
 import { useWorkspace } from "../../app/WorkspaceProvider";
 import { createRequestResource } from "../../data/requests/requestResource";
 import type { WorkspaceDeal } from "../../data/workspace";
+import { WorkspacePageSkeleton } from "../ui/WorkspacePageSkeleton";
+import { DealLoadError } from "./DealLoadError";
 
 /** Losing access unmounts previews, searches, uploads and session-only annotations. */
 export function DealAccessBoundary({
@@ -45,21 +47,15 @@ export function DealAccessBoundary({
   }
   if (access.status === "error") {
     return (
-      <section className="p-8" role="alert">
-        <h1>Deal access unavailable</h1>
-        <p>{access.message}</p>
-        <button type="button" onClick={resource.refresh}>
-          Retry
-        </button>
-      </section>
+      <DealLoadError
+        message={access.message}
+        onRetry={resource.refresh}
+        title="Deal access unavailable"
+      />
     );
   }
   if (access.status === "loading")
-    return (
-      <p role="status" className="p-8">
-        Checking deal access…
-      </p>
-    );
+    return <WorkspacePageSkeleton label="Checking deal access…" />;
   return (
     <div
       className="contents"

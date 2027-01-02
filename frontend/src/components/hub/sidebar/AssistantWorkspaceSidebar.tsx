@@ -77,12 +77,12 @@ export function AssistantWorkspaceSidebar({
       headerContent={
         <div
           aria-label="Assistant sidebar views"
-          className="relative mx-auto grid h-7 w-48 max-w-full grid-cols-2 rounded-full border border-outline-variant bg-sidebar-selected p-0.5"
+          className="relative grid h-8 w-full grid-cols-2 rounded-lg border border-outline-variant bg-sidebar-selected p-0.5"
           onKeyDown={handleTabKeyDown}
           role="tablist"
         >
           <TabsIndicator
-            className="inset-y-0.5 left-0.5 w-[calc((100%-0.25rem)/2)] rounded-full"
+            className="inset-y-0.5 left-0.5 w-[calc((100%-0.25rem)/2)] rounded-md"
             style={{ transform: activeView === "chat" ? "translateX(100%)" : "translateX(0)" }}
           />
           <AssistantTab
@@ -141,7 +141,7 @@ function AssistantTab({
     <button
       aria-controls="assistant-sidebar-panel"
       aria-selected={selected}
-      className={`quarry-sidebar-motion relative z-10 flex h-full min-w-0 items-center justify-center rounded-full px-2 text-[12px] font-normal leading-4 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset motion-reduce:transition-none ${
+      className={`quarry-sidebar-motion relative z-10 flex h-full min-w-0 items-center justify-center rounded-md px-2 text-[12px] font-normal leading-4 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset motion-reduce:transition-none ${
         selected
           ? "text-on-primary-container"
           : "text-sidebar-muted [@media(hover:hover)]:hover:bg-sidebar-hover [@media(hover:hover)]:hover:text-sidebar-active active:bg-sidebar-hover"

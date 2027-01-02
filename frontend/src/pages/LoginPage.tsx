@@ -207,7 +207,7 @@ export function LoginPage({ register = false }: { register?: boolean }) {
               <>
                 <div className="min-w-0 space-y-xs">
                   <label
-                    className="type-label px-xs text-on-surface-variant"
+                    className="type-label block text-on-surface-variant"
                     htmlFor="email"
                   >
                     West Monroe email

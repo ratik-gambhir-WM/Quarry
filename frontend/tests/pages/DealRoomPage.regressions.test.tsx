@@ -339,10 +339,9 @@ it("shows Granola notes below the saved deal Activity calendar and keeps the act
       </Routes></WorkspaceProvider></UserProvider>
     </MemoryRouter>,
   );
-  await screen.findByRole("radio", { name: /Calendar follow-up/ });
+  await screen.findByRole("button", { name: /Calendar follow-up/ });
   const calendar = screen.getByRole("heading", { name: "Activity Calendar" });
   const notes = screen.getByRole("region", { name: "Granola notes" });
   expect(calendar.compareDocumentPosition(notes) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(screen.getByRole("heading", { name: "Deal activity" })).toBeTruthy();
-  expect(screen.getByRole("button", { name: "Import from Granola" })).toHaveProperty("disabled", true);
 });

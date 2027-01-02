@@ -6,6 +6,7 @@ import {
   useRef,
   type RefObject,
 } from "react";
+import { X } from "lucide-react";
 import type { AnnotationTransferItem } from "@embedpdf/plugin-annotation/react";
 import previewLoadingMark from "../../assets/quarry-preview-mark.svg";
 import type { DataRoomTreeNode } from "../../data/dataRoom";
@@ -14,6 +15,7 @@ import type {
   PreviewState,
 } from "../../data/dataRoomPreview";
 import { PDFEditor, type PDFEditorHandle } from "../extend/pdf-editor";
+import { Button } from "../ui/button";
 import { Icon } from "../ui/Icon";
 
 const inMemoryAnnotations = new Map<string, AnnotationTransferItem[]>();
@@ -163,17 +165,15 @@ function DocumentPreviewHeader({
         </div>
       </div>
       <div className="flex shrink-0 items-center gap-3">
-        <button
+        <Button
           aria-label="Close document preview"
-          className="flex h-9 shrink-0 items-center gap-2 rounded-full border border-outline-variant bg-surface-container-lowest px-4 text-[12px] font-semibold text-muted transition hover:bg-surface-container hover:text-text-main"
+          variant="outline"
           onClick={onClose}
           type="button"
         >
-          <span aria-hidden="true" className="text-lg leading-none">
-            ×
-          </span>
+          <X aria-hidden="true" />
           Close
-        </button>
+        </Button>
       </div>
     </header>
   );

@@ -52,7 +52,7 @@ export function InsightsStrip({
 }: InsightsStripProps) {
   return (
     <section className={className}>
-      <div className="mb-4 flex items-center justify-between px-2">
+      <div className="mb-4 flex items-center justify-between">
         <h2 className="type-h3 flex items-center gap-3 text-text-main">
           <Icon className="h-6 w-6 text-accent" name="dataset" />
           Analyzed Files
@@ -60,7 +60,7 @@ export function InsightsStrip({
         <span className="type-label text-muted">{contextLabel}</span>
       </div>
 
-      <div className="workspace-scrollbar-hidden flex gap-4 overflow-x-auto px-2 pb-6 pt-2">
+      <div className="workspace-scrollbar-hidden -mx-2 flex gap-4 overflow-x-auto px-2 pb-6 pt-2">
         {items.map((item) => (
           <InsightChip item={item} key={`${item.deal}-${item.category}`} />
         ))}
@@ -72,7 +72,7 @@ export function InsightsStrip({
         </div>
       </div>
 
-      <div className="mx-2 h-px bg-outline-variant/70" />
+      <div className="h-px bg-outline-variant/70" />
 
       <ReviewTable items={items} />
     </section>
@@ -278,7 +278,7 @@ function ReviewTable({ items }: { items: readonly WorkspaceInsight[] }) {
   });
 
   return (
-    <div className="px-2 pt-6">
+    <div className="pt-6">
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h3 className="type-h2 text-text-main">Review table</h3>
@@ -291,7 +291,7 @@ function ReviewTable({ items }: { items: readonly WorkspaceInsight[] }) {
           <button
             aria-expanded={columnMenuOpen}
             aria-haspopup="menu"
-            className="group flex h-10 items-center gap-2 rounded-xl border border-outline-variant bg-surface-container-lowest px-3.5 text-[13px] font-semibold text-text-main transition hover:bg-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-fixed"
+            className="group flex h-9 items-center gap-2 rounded-lg border border-outline-variant bg-surface-container-lowest px-3 text-[13px] font-medium text-text-main transition hover:bg-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-fixed"
             onClick={() => setColumnMenuOpen((isOpen) => !isOpen)}
             type="button"
           >

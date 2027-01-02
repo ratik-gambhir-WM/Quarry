@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Button, buttonVariants, Spinner } from "../ui/stealth/button";
 import { DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../ui/dialog";
-import { granolaSettingsPath, GranolaNotesList } from "./GranolaNotesList";
+import { granolaSettingsPath, GranolaNotesList, GranolaNoteSummary } from "./GranolaNotesList";
 import { useGranolaNotes, type GranolaNote } from "./useGranolaNotes";
 import { useGranolaImport } from "./useGranolaImport";
 
@@ -16,10 +16,10 @@ export function GranolaImportDialog({ dealId, initialNote, onClose }: { dealId: 
   return <DialogContent className="max-h-[calc(100dvh-2rem)] max-w-xl overflow-y-auto">
     <DialogHeader>
       <DialogTitle>Import from Granola</DialogTitle>
-      <DialogDescription>Choose a note, then import its summary or raw transcript into this deal’s Data Room.</DialogDescription>
+      <DialogDescription>{initialNote ? "Import this note’s summary or raw transcript into this deal’s Data Room." : "Choose a note, then import its summary or raw transcript into this deal’s Data Room."}</DialogDescription>
     </DialogHeader>
     {!done && <>
-      {initialNote ? <p className="break-words text-sm font-medium">{initialNote.title?.trim() || "Untitled note"}</p> : <NotePicker selected={selected} onSelect={setSelected} disabled={processing} />}
+      {initialNote ? <GranolaNoteSummary note={initialNote} /> : <NotePicker selected={selected} onSelect={setSelected} disabled={processing} />}
       <fieldset disabled={processing} className="flex flex-wrap gap-4 text-sm">
         <legend className="mb-2 font-medium">Content to import</legend>
         <label className="flex min-h-9 cursor-pointer items-center gap-2"><input type="radio" className="accent-primary" name="granola-content" checked={content === "summary"} onChange={() => setContent("summary")} />Summary</label>

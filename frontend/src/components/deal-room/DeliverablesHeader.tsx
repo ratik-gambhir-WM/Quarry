@@ -29,7 +29,7 @@ export function DeliverablesHeader(props: DeliverablesHeaderProps) {
   if (props.mode === "deliverables") {
     return (
       <div className="flex min-w-0 flex-1 items-center justify-between gap-4 self-stretch">
-        <h1 className="text-[12px] font-semibold leading-none text-text-main">
+        <h1 className="text-[14px] font-medium leading-5 tracking-[-0.01em] text-text-main">
           Deliverables
         </h1>
         <Button

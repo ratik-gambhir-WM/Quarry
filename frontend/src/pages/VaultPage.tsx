@@ -74,8 +74,8 @@ export function VaultPage() {
                   variant="ghost"
                   aria-pressed={selected}
                   onClick={() => setSection(type)}
-                  className={"h-10 gap-2 rounded-none border-x-0 border-t-0 border-b-2 px-0 text-[12px] shadow-none transition-colors motion-reduce:transition-none " +
-                    (selected ? "border-primary text-primary" : "border-transparent text-muted")}
+                  className={"h-10 gap-2 rounded-none border-x-0 border-y-2 border-t-transparent px-0 text-[12px] shadow-none transition-colors motion-reduce:transition-none " +
+                    (selected ? "border-b-primary text-primary" : "border-b-transparent text-muted")}
                 >
                   {label}
                   <span className={"rounded px-1.5 text-[10px] tabular-nums " + (selected ? "bg-primary text-primary-foreground" : "bg-surface-container text-muted")}>{count}</span>
@@ -93,7 +93,7 @@ export function VaultPage() {
               <Input id="vault-search" type="search" placeholder="Search names, sources, or people" value={query} onChange={(event) => setQuery(event.target.value)} className="h-9 rounded-lg pl-9 shadow-none" />
             </div>
             <Select value={project || "all"} onValueChange={(value) => setProject(value === "all" ? "" : value)}>
-              <SelectTrigger aria-label="Project" className="h-9 w-full justify-between rounded-lg bg-surface-container-lowest px-3 text-[12px] sm:w-44">
+              <SelectTrigger aria-label="Project" className="data-[size=default]:h-9 w-full justify-between rounded-lg bg-surface-container-lowest px-3 text-[12px] sm:w-44">
                 <SelectValue>{project || "All projects"}</SelectValue>
               </SelectTrigger>
               <SelectContent align="start" position="popper">

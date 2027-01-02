@@ -1,5 +1,6 @@
 import { DatePicker } from "../ui/stealth-date/date-picker";
 import { parseISODate, toISODate } from "../ui/stealth-date/calendar";
+import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Textarea } from "../ui/textarea";
 import {
@@ -55,7 +56,7 @@ const categoryOptions: TimelineCategory[] = [
 ];
 const weekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
 const activityControlClassName =
-  "h-11 w-full rounded-xl border border-outline-variant bg-white/55 px-4 text-[15px] text-text-main outline-none transition placeholder:text-muted focus:border-primary focus:ring-2 focus:ring-primary/16";
+  "h-8 w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-2.5 text-sm text-text-main shadow-sm outline-none transition placeholder:text-muted focus:border-primary focus:ring-2 focus:ring-primary/16";
 
 const initialFormState: TimelineFormState = {
   category: "Key Meeting / Call",
@@ -188,14 +189,14 @@ export function DealTimelineView({
 
           <div className="flex flex-wrap items-center gap-6">
             <TimelineLegend />
-            <button
-              className="inline-flex h-10 items-center justify-center gap-2 rounded-full bg-action px-5 text-[12px] font-bold text-on-action shadow-[0_10px_26px_rgba(7,1,84,0.2)] transition enabled:hover:bg-action-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-fixed"
+            <Button
+              size="lg"
               onClick={() => openNewActivity()}
               type="button"
             >
               <Icon className="h-4 w-4" name="plus" />
               Log Activity
-            </button>
+            </Button>
           </div>
         </header>
 
@@ -205,7 +206,7 @@ export function DealTimelineView({
               <h2 className="type-h1 text-text-main">Activity Calendar</h2>
               <button
                 aria-label="Deal activity actions"
-                className="inline-flex h-10 w-10 items-center justify-center rounded-full text-muted transition hover:bg-white/58 hover:text-text-main"
+                className="-mr-2.5 inline-flex h-10 w-10 items-center justify-center rounded-lg text-muted transition hover:bg-white/58 hover:text-text-main"
                 type="button"
               >
                 <Icon className="h-5 w-5" name="more" />
@@ -548,15 +549,15 @@ function TaskKanbanBoard({ tasks }: TaskKanbanBoardProps) {
             Track diligence reminders by workflow status.
           </p>
         </div>
-        <button
+        <Button
           aria-expanded={showNewReminderForm}
-          className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-action px-5 text-[13px] font-bold text-on-action shadow-[0_10px_26px_rgba(7,1,84,0.2)] transition enabled:hover:bg-action-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-fixed"
+          size="lg"
           onClick={() => setShowNewReminderForm((isOpen) => !isOpen)}
           type="button"
         >
           <Icon className="h-4 w-4" name="plus" />
           Add Reminder
-        </button>
+        </Button>
       </div>
 
       <div className="grid divide-y divide-outline-variant border-y border-outline-variant lg:grid-cols-3 lg:divide-x lg:divide-y-0">
@@ -592,7 +593,7 @@ function TaskKanbanBoard({ tasks }: TaskKanbanBoardProps) {
                     </span>
                     <Input
                       autoFocus
-                      className="h-11 w-full rounded-[16px] border border-outline-variant bg-white/75 px-4 text-[14px] font-semibold text-text-main outline-none transition placeholder:text-muted/60 focus:border-primary focus:ring-2 focus:ring-primary/16"
+                      className="h-11 w-full rounded-lg border border-outline-variant bg-white/75 px-4 text-[14px] font-semibold text-text-main outline-none transition placeholder:text-muted/60 focus:border-primary focus:ring-2 focus:ring-primary/16"
                       onChange={(event) =>
                         setNewReminderLabel(event.currentTarget.value)
                       }
@@ -601,8 +602,8 @@ function TaskKanbanBoard({ tasks }: TaskKanbanBoardProps) {
                     />
                   </label>
                   <div className="mt-3 flex justify-end gap-2">
-                    <button
-                      className="rounded-full px-4 py-2 text-[12px] font-bold text-muted transition hover:bg-surface-container-high hover:text-text-main"
+                    <Button
+                      variant="ghost"
                       onClick={() => {
                         setNewReminderLabel("");
                         setShowNewReminderForm(false);
@@ -610,14 +611,13 @@ function TaskKanbanBoard({ tasks }: TaskKanbanBoardProps) {
                       type="button"
                     >
                       Cancel
-                    </button>
-                    <button
-                      className="rounded-full bg-action px-4 py-2 text-[12px] font-bold text-on-action transition enabled:hover:bg-action-hover disabled:cursor-not-allowed disabled:opacity-50"
+                    </Button>
+                    <Button
                       disabled={!newReminderLabel.trim()}
                       type="submit"
                     >
                       Add
-                    </button>
+                    </Button>
                   </div>
                 </form>
               ) : null}
@@ -717,7 +717,7 @@ function ReminderRow({
         <span className="sr-only">Move {task.label}</span>
         <select
           aria-label={`Move ${task.label}`}
-          className="h-9 rounded-lg border border-outline-variant bg-surface-container-lowest px-2 text-[11px] font-semibold text-text-main outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/16"
+          className="native-select h-9 rounded-lg border border-outline-variant bg-surface-container-lowest px-2 text-[11px] font-semibold text-text-main outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/16"
           onChange={(event) =>
             onMove(task.id, event.currentTarget.value as ReminderStatus)
           }
@@ -811,7 +811,7 @@ function NewActivityModal({
             <ActivityFormField label="Category" htmlFor="activity-category">
               <select
                 id="activity-category"
-                className={activityControlClassName}
+                className={`native-select ${activityControlClassName}`}
                 onChange={(event) =>
                   onChange({
                     ...formState,
@@ -855,7 +855,7 @@ function NewActivityModal({
           <ActivityFormField label="Notes" htmlFor="activity-notes">
             <Textarea
               id="activity-notes"
-              className="min-h-24 w-full resize-y rounded-xl border border-outline-variant bg-white/55 px-4 py-3 text-[15px] leading-6 text-text-main outline-none transition placeholder:text-muted focus:border-primary focus:ring-2 focus:ring-primary/16"
+              className="min-h-24 w-full resize-y rounded-lg border border-outline-variant bg-surface-container-lowest px-2.5 py-2 text-sm leading-6 text-text-main outline-none transition placeholder:text-muted focus:border-primary focus:ring-2 focus:ring-primary/16"
               onChange={(event) =>
                 onChange({ ...formState, detail: event.target.value })
               }
@@ -865,13 +865,14 @@ function NewActivityModal({
             />
           </ActivityFormField>
 
-          <button
-            className="h-12 w-full rounded-2xl bg-action px-5 text-[15px] font-bold text-on-action shadow-[0_12px_28px_rgba(7,1,84,0.22)] transition enabled:hover:bg-action-hover disabled:cursor-not-allowed disabled:opacity-55"
+          <Button
+            className="w-full"
+            size="lg"
             disabled={!canSubmit}
             type="submit"
           >
             {editing ? "Save Changes" : "Log Activity"}
-          </button>
+          </Button>
         </div>
       </form>
     </div>

@@ -1319,7 +1319,7 @@ function PdfEditorPageControl({
           {displayPage}
         </Button>
       )}
-      <span>of {numPages || "–"}</span>
+      <span className="pr-2">of {numPages || "–"}</span>
     </div>
   );
 }

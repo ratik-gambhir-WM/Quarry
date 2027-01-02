@@ -69,7 +69,7 @@ export function DealRoomOverviewPage() {
             onEventsChange={setTimelineItems}
             activityPanel={deal.persisted ? <>
               <GranolaDealPanel deal={deal} showNotes />
-              <DealActivity key={deal.room.id} dealId={deal.room.id} />
+              <div className="py-10"><DealActivity key={deal.room.id} dealId={deal.room.id} /></div>
             </> : undefined}
           />
         ) : activeOverviewSection === "site-visits" ? (

@@ -102,7 +102,7 @@ function KeyForm({ available, connected, inputRef, onSuccess, onCancel }: {
         {connected && " Your current connection stays in place if the replacement fails."}
       </p>
       <div className="space-y-2">
-        <label className="text-sm font-medium" htmlFor={id}>Personal API key</label>
+        <label className="block text-sm font-medium" htmlFor={id}>Personal API key</label>
         <PasswordField
           id={id}
           ref={inputRef}
@@ -120,7 +120,7 @@ function KeyForm({ available, connected, inputRef, onSuccess, onCancel }: {
         />
       </div>
       {error && <p id={errorId} role="alert" className="text-sm text-destructive">{error}</p>}
-      <div className="flex flex-wrap justify-end gap-2">
+      <div className={`flex flex-wrap gap-2 ${connected ? "justify-end" : ""}`}>
         {onCancel && <Button type="button" variant="ghost" onClick={onCancel}>Cancel</Button>}
         <Button type="submit" variant="primary" disabled={!available || !apiKey.trim()} loading={saving} loadingText="Connecting…">
           {connected ? "Save key" : "Connect Granola"}

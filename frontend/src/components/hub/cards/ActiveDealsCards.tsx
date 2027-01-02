@@ -23,7 +23,7 @@ export function ActiveDealsCards() {
             <span className="inline-flex min-w-6 items-center justify-center rounded-md bg-surface-container-high px-1.5 py-0.5 text-[12px] leading-5 tabular-nums text-muted">{activeDeals.length}</span>
           ) : null}
         </div>
-        <Button asChild variant="ghost" size="sm" className="group text-primary duration-[var(--motion-content)] ease-[var(--ease-out-expo)] focus-visible:transition-none motion-reduce:transition-none">
+        <Button asChild variant="ghost" size="sm" className="group -mr-2.5 text-primary duration-[var(--motion-content)] ease-[var(--ease-out-expo)] focus-visible:transition-none motion-reduce:transition-none">
           <Link state={navigationState} to="/hub/deals">
             View all deals <ArrowRight aria-hidden="true" className="size-3.5 transition-transform duration-[var(--motion-content)] ease-[var(--ease-out-expo)] [@media(hover:hover)]:group-hover:translate-x-0.5 group-focus-visible:transition-none motion-reduce:transition-none" />
           </Link>

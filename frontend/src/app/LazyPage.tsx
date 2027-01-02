@@ -40,7 +40,7 @@ export function LazyContent({
           <div
             aria-busy="true"
             aria-live="polite"
-            className="space-y-5 p-8"
+            className="workspace-main-surface m-2 min-w-0 flex-1 space-y-5 p-8 lg:ml-0"
             role="status"
           >
             <span className="sr-only">{label}</span>

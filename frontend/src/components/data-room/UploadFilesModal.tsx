@@ -3,6 +3,7 @@ import { ChangeEvent, DragEvent, useRef, useState, useSyncExternalStore } from "
 import { runtime } from "@quarry/runtime";
 import { createUploadWorkflow, isActive, canUpload, type UploadEntry } from "./uploadWorkflow";
 import { formatFileSize } from "../../lib/formatters";
+import { Button } from "../ui/button";
 import { Icon } from "../ui/Icon";
 import "./upload-files-modal.css";
 import {
@@ -269,8 +270,9 @@ export function UploadFilesModal({
             )}
           </div>
           <div className="ml-auto flex items-center gap-3">
-            <button
-              className="rounded-lg px-4 py-2.5 text-[13px] font-semibold text-muted transition hover:bg-surface-container-high hover:text-text-main focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-fixed disabled:opacity-50"
+            <Button
+              size="lg"
+              variant="ghost"
               disabled={activeCount > 0}
               onClick={onClose}
               type="button"
@@ -281,9 +283,10 @@ export function UploadFilesModal({
               )
                 ? "Done"
                 : "Cancel"}
-            </button>
-            <button
-              className="inline-flex min-w-[110px] items-center justify-center gap-2 rounded-lg bg-action px-4 py-2.5 text-[13px] font-semibold text-on-action shadow-[0_10px_30px_rgba(7,1,84,0.18)] transition enabled:hover:bg-action-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-fixed disabled:cursor-not-allowed disabled:opacity-50"
+            </Button>
+            <Button
+              className="min-w-[110px]"
+              size="lg"
               disabled={uploadableEntries.length === 0}
               onClick={handleUpload}
               type="button"
@@ -295,7 +298,7 @@ export function UploadFilesModal({
                   : "Upload"}{" "}
                 {uploadableEntries.length > 0 ? uploadableEntries.length : ""}
               </span>
-            </button>
+            </Button>
           </div>
         </DialogFooter>
       </DialogContent>

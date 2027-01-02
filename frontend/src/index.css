@@ -70,11 +70,12 @@
   --font-body: "Geist Serif", Georgia, "Times New Roman", Times, serif;
   --font-sidebar: "Geist Serif", Georgia, "Times New Roman", Times, serif;
 
+  /* One ascending scale from --radius, so 28–36px controls stay rounded rectangles. */
   --radius-sm: 0.25rem;
   --radius-default: 0.5rem;
-  --radius-md: 0.75rem;
-  --radius-lg: 1rem;
-  --radius-xl: 1.5rem;
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
   --radius-full: 9999px;
 
   --spacing-base: 4px;
@@ -85,6 +86,12 @@
   --spacing-xl: 32px;
   --spacing-gutter: 20px;
   --spacing-margin: 40px;
+  /* The named spacing steps above would otherwise capture max-w-sm, max-w-md, etc. */
+  --max-width-xs: 20rem;
+  --max-width-sm: 24rem;
+  --max-width-md: 28rem;
+  --max-width-lg: 32rem;
+  --max-width-xl: 36rem;
   --font-sans: "Geist Serif", Georgia, "Times New Roman", Times, serif;
   --font-mono: "Geist Serif", Georgia, "Times New Roman", Times, serif;
   --color-sidebar-ring: var(--sidebar-ring);
@@ -730,6 +737,16 @@
   .backdrop-blur-xl {
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
+  }
+
+  /* Native selects draw the chevron inside the field's own padding. */
+  select.native-select {
+    appearance: none;
+    padding-right: 2rem;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2366748f' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-position: right 0.625rem center;
+    background-repeat: no-repeat;
+    background-size: 1rem;
   }
 
   .workspace-scrollbar-hidden::-webkit-scrollbar {
