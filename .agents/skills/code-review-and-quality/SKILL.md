@@ -31,8 +31,10 @@ Treat a caller-only check delayed into a model/service/adapter, an initial acces
 past protected work, or a removed transaction/revocation guard as a Required finding. Explain
 which inputs were available earlier or which state/lifecycle protection was lost.
 
-Check handler-owned `validate.rs`/`auth.rs` ownership and keep route composition separate. Inspect
-behavioral evidence that malformed/unauthorized requests stop before product work; helper tests
+Keep request-validation functions in `validate.rs` beside `handler.rs`, declared by the feature's
+`mod.rs`, and verify handlers call them directly before services. Do not introduce
+`handler/validate.rs` or move request-validation calls into product layers. Keep route composition
+separate. Inspect behavioral evidence that malformed/unauthorized requests stop before product work; helper tests
 and static architecture guards alone do not establish ordering. A retained later check needs a
 specific loaded-state or freshness reason. Do not move it merely to satisfy a file-location rule.
 

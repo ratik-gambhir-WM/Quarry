@@ -31,6 +31,8 @@ const { api } = vi.hoisted(() => ({
     updateDeal: vi.fn(),
     listDealMembers: vi.fn(),
     listDealTeams: vi.fn(),
+    granola: vi.fn(),
+    listDealActivity: vi.fn(),
   },
 }));
 vi.mock("@quarry/runtime", () => ({
@@ -49,6 +51,8 @@ beforeEach(() => {
   window.localStorage.clear();
   window.sessionStorage.clear();
   api.listDeals.mockResolvedValue([]);
+  api.granola.mockResolvedValue({ getGranolaConnection: async () => ({ available: true, connected: true, connectedAt: null }), listGranolaNotes: async () => ({ items: [{ id: "note", title: "Calendar follow-up", ownerName: "Alex", createdAt: "2026-12-30T12:00:00Z" }], nextCursor: null }) });
+  api.listDealActivity.mockResolvedValue({ items: [], nextCursor: null });
   api.getDeal.mockImplementation(async () => ({
     ...testDeal(),
     metadata: testMetadata(),
@@ -322,4 +326,22 @@ describe("DealRoomPage", () => {
     ).toBeTruthy();
     expect(screen.getByLabelText("Portfolio deals").textContent).toBe("");
   });
+});
+
+
+it("shows Granola notes below the saved deal Activity calendar and keeps the activity feed", async () => {
+  const deal = testDeal();
+  api.listDeals.mockResolvedValue([{ ...deal, metadata: testMetadata() }]);
+  render(
+    <MemoryRouter initialEntries={[`/hub/deals/${deal.dealId}?section=activity`]}>
+      <UserProvider><WorkspaceProvider dataSource="api"><Routes>
+        <Route path="/hub/deals/:dealId" element={<DealRoomPage />}><Route index element={<DealRoomOverviewPage />} /></Route>
+      </Routes></WorkspaceProvider></UserProvider>
+    </MemoryRouter>,
+  );
+  await screen.findByRole("button", { name: /Calendar follow-up/ });
+  const calendar = screen.getByRole("heading", { name: "Activity Calendar" });
+  const notes = screen.getByRole("region", { name: "Granola notes" });
+  expect(calendar.compareDocumentPosition(notes) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "Deal activity" })).toBeTruthy();
 });

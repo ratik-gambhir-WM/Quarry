@@ -55,10 +55,13 @@ work and preserve necessary guards at the actual operation.
 - Compose feature routers and keep global request ID, tracing, compression, timeout, CORS, and
   state policy centralized.
 - Use typed Axum extractors. Body-consuming extractors such as `Json`/`Multipart` belong last.
-- Validate client-controlled path/query/header/JSON/multipart facts before product work. Reusable
-  request checks belong in private `handler/validate.rs` modules; multipart streaming bounds may
-  remain in handler-owned `upload.rs`. Keep HTTP errors and request policy out of models/services/
-  adapters. Dedicated validation modules are named `validate.rs`.
+- Validate client-controlled path/query/header/JSON/multipart facts before product work. Put request
+  checks in the feature's `validate.rs` beside `handler.rs`, declared in the feature's `mod.rs`.
+  Handlers call these functions directly before services; they remain part of the HTTP handler
+  layer. Do not create a `handler/` directory just for validation or use `handler/validate.rs`.
+  Services, repositories, models and adapters must not import/call request-validation helpers.
+  Shared HTTP-independent parsers and state-dependent integrity checks retain their owning layers.
+  Multipart streaming bounds may remain in handler-owned `upload.rs`.
 - Authenticate/authorize at the HTTP boundary using shared middleware for common session/path
   policy and handlers for body-selected resources. Resolve policy through service interfaces.
   Keep transaction permission checks, persisted/upstream integrity, filesystem containment,

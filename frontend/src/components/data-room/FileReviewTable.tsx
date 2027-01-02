@@ -46,14 +46,13 @@ type FileReviewTableProps = {
 
 type StatusFilter = "All" | FileReviewStatus;
 type TypeFilter = "All types" | FileReviewRow["fileType"];
-const compactHeaderClassName = `${quarryDataGridHeaderClassName} text-xs`;
+const compactHeaderClassName = cn(quarryDataGridHeaderClassName, "text-xs");
 const reviewTableClassNames = {
   ...quarryDataGridTableClassNames,
   base: cn(
     quarryDataGridTableClassNames.base,
-    "bg-[var(--theme-workspace-surface)] [&_th]:text-center [&_th>div]:ms-0 [&_th>div]:justify-center",
-    "[&_th>div>button:not(:first-child)]:absolute [&_th>div>button:not(:first-child)]:right-2",
-    "[&_tbody_td]:text-center [&_tbody_td]:align-middle [&_tbody_td]:py-2",
+    "bg-[var(--theme-workspace-surface)]",
+    "[&_tbody_td]:align-middle [&_tbody_td]:py-2",
   ),
   edgeCell: cn(
     quarryDataGridTableClassNames.edgeCell,
@@ -128,20 +127,23 @@ export function FileReviewTable({ files, onSelectFile, showSidebarToggle = true 
       {
         accessorKey: "fileName",
         id: "file",
+        // Indent past the disclosure column so the heading sits over the file names.
         header: ({ column }) => (
-          <DataGridColumnHeader
-            className={compactHeaderClassName}
-            column={column}
-            title="File"
-          />
+          <div className="pl-11">
+            <DataGridColumnHeader
+              className={compactHeaderClassName}
+              column={column}
+              title="File"
+            />
+          </div>
         ),
         cell: ({ row }) => (
-          <div className="grid min-w-0 grid-cols-[2rem_minmax(0,1fr)_2rem] items-center gap-3">
+          <div className="grid min-w-0 grid-cols-[2rem_minmax(0,1fr)] items-center gap-3">
             <button
               aria-controls={row.getIsExpanded() ? `${reviewId}-${encodeURIComponent(row.id)}` : undefined}
               aria-expanded={row.getIsExpanded()}
               aria-label={`${row.getIsExpanded() ? "Hide" : "Show"} review for ${row.original.fileName}`}
-              className="file-review-toggle mt-0.5 grid size-8 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors [@media(hover:hover)]:hover:bg-surface-container-high [@media(hover:hover)]:hover:text-foreground active:bg-surface-container-high focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="file-review-toggle grid size-8 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors [@media(hover:hover)]:hover:bg-surface-container-high [@media(hover:hover)]:hover:text-foreground active:bg-surface-container-high focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               id={`${reviewId}-toggle-${encodeURIComponent(row.id)}`}
               onClick={(event) => {
                 event.stopPropagation();
@@ -159,7 +161,7 @@ export function FileReviewTable({ files, onSelectFile, showSidebarToggle = true 
             </button>
             <div className="min-w-0">
               <button
-                className="mx-auto block max-w-full whitespace-normal break-words text-center text-xs font-medium leading-5 text-foreground [@media(hover:hover)]:hover:text-primary active:text-primary focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="block max-w-full whitespace-normal break-words text-left text-xs font-medium leading-5 text-foreground [@media(hover:hover)]:hover:text-primary active:text-primary focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 onClick={(event) => {
                   event.stopPropagation();
                   onSelectFile(row.original.node);
@@ -185,7 +187,7 @@ export function FileReviewTable({ files, onSelectFile, showSidebarToggle = true 
         accessorKey: "fileType",
         header: ({ column }) => <DataGridColumnHeader className={compactHeaderClassName} column={column} title="File type" />,
         cell: ({ row }) => (
-          <span className="inline-flex" title={row.original.fileType}>
+          <span className="flex" title={row.original.fileType}>
             <FileTypeIcon filename={row.original.fileName} kind={row.original.node.kind} />
             <span className="sr-only">{row.original.fileType}</span>
           </span>
@@ -209,7 +211,7 @@ export function FileReviewTable({ files, onSelectFile, showSidebarToggle = true 
       },
       {
         id: "category",
-        header: () => <span className={compactHeaderClassName}>File category</span>,
+        header: () => <span className={`flex items-center ${compactHeaderClassName}`}>File category</span>,
         cell: ({ row }) => (
           <span className={cn("block whitespace-normal break-words text-xs", !row.original.node.classification?.primaryCategoryId && "text-muted-foreground")}>
             {getDocumentCategoryLabel(row.original.node.classification?.primaryCategoryId)}
@@ -227,7 +229,7 @@ export function FileReviewTable({ files, onSelectFile, showSidebarToggle = true 
           <DataGridColumnHeader className={compactHeaderClassName} column={column} title="Date added" />
         ),
         cell: ({ row }) => (
-          <span className="text-xs tabular-nums">{formatShortUtcDate(row.original.addedAt)}</span>
+          <span className="block text-xs tabular-nums">{formatShortUtcDate(row.original.addedAt)}</span>
         ),
         sortFn: "basic",
         sortUndefined: "last",
@@ -237,8 +239,8 @@ export function FileReviewTable({ files, onSelectFile, showSidebarToggle = true 
       },
       {
         id: "rlId",
-        header: () => <span className={compactHeaderClassName}>RL ID</span>,
-        cell: () => <span className="text-xs text-muted-foreground">Coming soon</span>,
+        header: () => <span className={`flex items-center ${compactHeaderClassName}`}>RL ID</span>,
+        cell: () => <span className="block text-xs text-muted-foreground">Coming soon</span>,
         enableSorting: false,
         size: 150,
         minSize: 130,
@@ -277,9 +279,9 @@ export function FileReviewTable({ files, onSelectFile, showSidebarToggle = true 
 
   return (
     <section className="file-review-table glass-panel workspace-pane relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-none border-y-0">
-      <header className="flex h-12 shrink-0 items-center gap-4 border-b border-outline-variant bg-[var(--theme-workspace-surface)] px-4">
+      <header className="flex h-10 shrink-0 items-center gap-3 border-b border-outline-variant bg-[var(--theme-workspace-surface)] px-4">
         {showSidebarToggle ? <WorkspaceSidebarToggle /> : null}
-        <h1 className="min-w-0 flex-1 truncate text-[1rem] font-bold text-text-main [font-family:var(--font-heading)]">
+        <h1 className="min-w-0 flex-1 truncate text-[14px] font-medium leading-5 tracking-[-0.01em] text-text-main [font-family:var(--font-heading)]">
           File review
         </h1>
         <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
@@ -287,7 +289,7 @@ export function FileReviewTable({ files, onSelectFile, showSidebarToggle = true 
         </span>
       </header>
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-        <div className="flex shrink-0 flex-wrap items-center gap-3 px-5 py-3">
+        <div className="flex shrink-0 flex-wrap items-center gap-3 px-4 py-3">
           <div
             data-slot="text-input-group"
             className={`relative h-8 shrink-0 overflow-hidden rounded-[8px] border border-input bg-[var(--theme-workspace-surface)] transition-[border-color,box-shadow] duration-150 ease-out motion-reduce:transition-none ${
@@ -381,7 +383,7 @@ export function FileReviewTable({ files, onSelectFile, showSidebarToggle = true 
               File type
             </label>
             <select
-              className="h-8 min-w-32 rounded-[8px] border border-input bg-[var(--theme-workspace-surface)] px-3 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="native-select h-8 min-w-32 rounded-[8px] border border-input bg-[var(--theme-workspace-surface)] px-3 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               id="file-review-type"
               onChange={(event) => {
                 setTypeFilter(event.target.value as TypeFilter);

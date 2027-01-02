@@ -74,10 +74,10 @@ export function DeliverablesCarousel({
                     ? `Deleting ${templateDisplayName(slide.id)}`
                     : `Delete ${templateDisplayName(slide.id)}`
                 }
-                className="absolute right-14 top-3 z-10 rounded-full shadow-sm"
+                className="absolute right-13 top-3 z-10 shadow-sm"
                 disabled={actionsDisabled || deletingSlideId !== null}
                 onClick={() => onDeleteSlide(slide)}
-                size="icon-sm"
+                size="icon"
                 title={`Delete ${templateDisplayName(slide.id)}`}
                 type="button"
                 variant="destructive"

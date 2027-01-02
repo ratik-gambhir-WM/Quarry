@@ -61,7 +61,7 @@ const vaultTableColumns: ColumnDef<DataGridFeatures, VaultTableRow>[] = [
       />
     ),
     cell: ({ row }) => (
-      <span className="inline-flex rounded-md bg-surface-container-low px-2 py-0.5 text-[11px] leading-5 text-muted">{row.original.type}</span>
+      <span className="-ml-2 inline-flex rounded-md bg-surface-container-low px-2 py-0.5 text-[11px] leading-5 text-muted">{row.original.type}</span>
     ),
     enableSorting: false,
     minSize: 80,

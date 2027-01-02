@@ -1,4 +1,6 @@
 import type { DealMembershipApi } from "./dealMemberships";
+import type { GranolaApi } from "./granola";
+export type * from "./granola";
 export type * from "./dealMemberships";
 import type { NotebookApi } from "./notebooks";
 export type * from "./notebooks";
@@ -337,6 +339,7 @@ export type DealDeletion = {
 };
 
 export interface QuarryApi extends NotebookApi, DealMembershipApi {
+  granola(): Promise<GranolaApi>;
   createCompany(input: CompanyInput): Promise<Company>;
   updateCompany(companyId: string, input: CompanyUpdateInput): Promise<Company>;
   listCompanies(options?: CompanySearch): Promise<CompanyPage>;

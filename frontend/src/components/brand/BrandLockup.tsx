@@ -17,7 +17,7 @@ export function BrandLockup({
     >
       <img
         alt="West Monroe"
-        className={`${compact ? "h-8" : "h-10"} w-auto object-contain`}
+        className={`${compact ? "h-8 sm:-ml-3.5" : "h-10"} w-auto object-contain`}
         decoding="async"
         width={756}
         height={212}

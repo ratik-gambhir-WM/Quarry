@@ -19,6 +19,20 @@ pub(crate) struct DocumentJobRepository {
     pub db: PostgresClient,
     pub profile: EmbeddingProfile,
 }
+pub(crate) struct PreparedInput {
+    pub file: UploadedDocument,
+    pub hash: String,
+}
+impl PreparedInput {
+    pub async fn new(file: UploadedDocument) -> Result<Self, RepositoryError> {
+        tokio::task::spawn_blocking(move || {
+            let hash = sha256_hex(&file.bytes);
+            Self { file, hash }
+        })
+        .await
+        .map_err(|_| RepositoryError::BlockingWorker("document hashing interrupted".into()))
+    }
+}
 #[derive(Clone)]
 pub(crate) struct Attempt {
     pub id: String,
@@ -89,136 +103,141 @@ impl DocumentJobRepository {
         file: UploadedDocument,
         background: bool,
     ) -> Result<(String, String), RepositoryError> {
-        let (file, hash) = tokio::task::spawn_blocking(move || {
-            let hash = sha256_hex(&file.bytes);
-            (file, hash)
-        })
-        .await
-        .map_err(|_| RepositoryError::BlockingWorker("document hashing interrupted".into()))?;
-        let profile = self.profile.id.clone();
+        let input = PreparedInput::new(file).await?;
         self.db
             .transaction_result_async(move |tx| async move {
                 lock_admission(&tx).await?;
-                crate::domains::deals::coordination::lock_authority(&tx, &deal, RowLock::Share)
-                    .await?;
-                crate::domains::memberships::require_deal(&tx, &deal, actor, Capability::Upload)
-                    .await?;
-                // No provider or canonical document work happens during admission.
-                if let Some((id, status, accepted_filename)) = tx
-                    .read_one_with(
-                        Q::select("document_jobs")
-                            .columns(["job_id", "status", "filename"])
-                            .and_where(C::equal("deal_id", &deal))
-                            .and_where(C::equal("actor_id", actor))
-                            .and_where(C::equal("input_hash", &hash))
-                            .build(),
-                        |r| {
-                            Ok((
-                                r.get::<_, String>(0)?,
-                                r.get::<_, String>(1)?,
-                                r.get::<_, String>(2)?,
-                            ))
-                        },
-                    )
-                    .await?
-                {
-                    if status != "failed" {
-                        if background && matches!(status.as_str(), "queued" | "processing") {
-                            // Schedule recovery without replacing a live attempt's token or lease.
-                            tx.write(
-                                Q::update("document_jobs")
-                                    .set("background", 1)
-                                    .and_where(C::equal("job_id", &id))
-                                    .build(),
-                            )
-                            .await?;
-                        }
-                        return Ok((id, accepted_filename));
-                    }
-                    let stats = tx
-                        .read_one_with(admission_stats(actor), |r| {
-                            Ok((r.get::<_, i64>("active")?, r.get::<_, i64>("actor_active")?))
-                        })
-                        .await?
-                        .ok_or_else(|| RepositoryError::invalid("missing queue capacity"))?;
-                    if stats.0 >= 64 || stats.1 >= 8 {
-                        return Err(RepositoryError::Capacity);
-                    }
+                self.admit_in(&tx, deal, actor, input, background).await
+            })
+            .await
+    }
+
+    /// Caller holds the queue admission lock through commit, including any source mapping.
+    pub(crate) async fn admit_in(
+        &self,
+        tx: &PostgresTransaction,
+        deal: String,
+        actor: i64,
+        input: PreparedInput,
+        background: bool,
+    ) -> Result<(String, String), RepositoryError> {
+        let PreparedInput { file, hash } = input;
+        crate::domains::deals::coordination::lock_authority(tx, &deal, RowLock::Share).await?;
+        crate::domains::memberships::require_deal(tx, &deal, actor, Capability::Upload).await?;
+        // No provider or canonical document work happens during admission.
+        if let Some((id, status, accepted_filename)) = tx
+            .read_one_with(
+                Q::select("document_jobs")
+                    .columns(["job_id", "status", "filename"])
+                    .and_where(C::equal("deal_id", &deal))
+                    .and_where(C::equal("actor_id", actor))
+                    .and_where(C::equal("input_hash", &hash))
+                    .build(),
+                |r| {
+                    Ok((
+                        r.get::<_, String>(0)?,
+                        r.get::<_, String>(1)?,
+                        r.get::<_, String>(2)?,
+                    ))
+                },
+            )
+            .await?
+        {
+            if status != "failed" {
+                if background && matches!(status.as_str(), "queued" | "processing") {
+                    // Schedule recovery without replacing a live attempt's token or lease.
                     tx.write(
                         Q::update("document_jobs")
-                            .set("status", "queued")
-                            .set("background", background)
-                            .set("stage", "accepted")
-                            .set("result_json", Option::<String>::None)
-                            .increment("sequence")
-                            .set_epoch_seconds_after("updated_at", 0)
+                            .set("background", 1)
                             .and_where(C::equal("job_id", &id))
                             .build(),
                     )
                     .await?;
-                    return Ok((id, accepted_filename));
                 }
-                let (retained, active, actor_active, bytes) = tx
-                    .read_one_with(admission_stats(actor), |r| {
-                        Ok((
-                            r.get::<_, i64>("retained")?,
-                            r.get::<_, i64>("active")?,
-                            r.get::<_, i64>("actor_active")?,
-                            r.get::<_, i64>("bytes")?,
-                        ))
-                    })
-                    .await?
-                    .ok_or_else(|| RepositoryError::invalid("missing queue capacity"))?;
-                let input_bytes = i64::try_from(file.bytes.len()).map_err(PostgresError::decode)?;
-                if active >= 64
-                    || actor_active >= 8
-                    || retained >= 4096
-                    || bytes
-                        .checked_add(input_bytes)
-                        .is_none_or(|n| n > 1024 * 1024 * 1024)
-                {
-                    return Err(RepositoryError::Capacity);
-                }
-                let id = uuid::Uuid::new_v4().to_string();
-                // Unique claim selects a single logical identity even before the first file row exists.
-                tx.write(
-                    Q::insert_into("document_input_identities")
-                        .value("deal_id", &deal)
-                        .value("input_hash", &hash)
-                        .value("file_id", uuid::Uuid::new_v4().to_string())
-                        .on_conflict_do_nothing(["deal_id", "input_hash"])
-                        .build(),
-                )
-                .await?;
-                let file_id = tx
-                    .read_one_with(
-                        Q::select("document_input_identities")
-                            .columns(["file_id"])
-                            .and_where(C::equal("deal_id", &deal))
-                            .and_where(C::equal("input_hash", &hash))
-                            .build(),
-                        |r| r.get::<_, String>(0),
-                    )
-                    .await?
-                    .ok_or_else(|| RepositoryError::invalid("document claim missing"))?;
-                tx.write(
-                    Q::insert_into("document_jobs")
-                        .value("job_id", &id)
-                        .value("deal_id", deal)
-                        .value("actor_id", actor)
-                        .value("input_hash", hash)
-                        .value("filename", &file.filename)
-                        .value("input_bytes", file.bytes)
-                        .value("file_id", file_id)
-                        .value("profile_id", profile)
-                        .value("status", "queued")
-                        .value("background", background)
-                        .build(),
-                )
-                .await?;
-                Ok((id, file.filename))
+                return Ok((id, accepted_filename));
+            }
+            let stats = tx
+                .read_one_with(admission_stats(actor), |r| {
+                    Ok((r.get::<_, i64>("active")?, r.get::<_, i64>("actor_active")?))
+                })
+                .await?
+                .ok_or_else(|| RepositoryError::invalid("missing queue capacity"))?;
+            if stats.0 >= 64 || stats.1 >= 8 {
+                return Err(RepositoryError::Capacity);
+            }
+            tx.write(
+                Q::update("document_jobs")
+                    .set("status", "queued")
+                    .set("background", background)
+                    .set("stage", "accepted")
+                    .set("result_json", Option::<String>::None)
+                    .increment("sequence")
+                    .set_epoch_seconds_after("updated_at", 0)
+                    .and_where(C::equal("job_id", &id))
+                    .build(),
+            )
+            .await?;
+            return Ok((id, accepted_filename));
+        }
+        let (retained, active, actor_active, bytes) = tx
+            .read_one_with(admission_stats(actor), |r| {
+                Ok((
+                    r.get::<_, i64>("retained")?,
+                    r.get::<_, i64>("active")?,
+                    r.get::<_, i64>("actor_active")?,
+                    r.get::<_, i64>("bytes")?,
+                ))
             })
-            .await
+            .await?
+            .ok_or_else(|| RepositoryError::invalid("missing queue capacity"))?;
+        let input_bytes = i64::try_from(file.bytes.len()).map_err(PostgresError::decode)?;
+        if active >= 64
+            || actor_active >= 8
+            || retained >= 4096
+            || bytes
+                .checked_add(input_bytes)
+                .is_none_or(|n| n > 1024 * 1024 * 1024)
+        {
+            return Err(RepositoryError::Capacity);
+        }
+        let id = uuid::Uuid::new_v4().to_string();
+        // Unique claim selects a single logical identity even before the first file row exists.
+        tx.write(
+            Q::insert_into("document_input_identities")
+                .value("deal_id", &deal)
+                .value("input_hash", &hash)
+                .value("file_id", uuid::Uuid::new_v4().to_string())
+                .on_conflict_do_nothing(["deal_id", "input_hash"])
+                .build(),
+        )
+        .await?;
+        let file_id = tx
+            .read_one_with(
+                Q::select("document_input_identities")
+                    .columns(["file_id"])
+                    .and_where(C::equal("deal_id", &deal))
+                    .and_where(C::equal("input_hash", &hash))
+                    .build(),
+                |r| r.get::<_, String>(0),
+            )
+            .await?
+            .ok_or_else(|| RepositoryError::invalid("document claim missing"))?;
+        tx.write(
+            Q::insert_into("document_jobs")
+                .value("job_id", &id)
+                .value("deal_id", deal)
+                .value("actor_id", actor)
+                .value("input_hash", hash)
+                .value("filename", &file.filename)
+                .value("input_bytes", file.bytes)
+                .value("file_id", file_id)
+                .value("profile_id", &self.profile.id)
+                .value("status", "queued")
+                .value("background", background)
+                .build(),
+        )
+        .await?;
+        Ok((id, file.filename))
     }
     pub async fn claim(&self, id: Option<&str>) -> Result<Option<Claimed>, RepositoryError> {
         self.db
@@ -363,7 +382,7 @@ impl DocumentJobRepository {
 }
 // Admissions and pruning share this row so a replay/retry cannot return a deleted job.
 // Acquire it before job/deal locks and retain it through the transaction's commit.
-async fn lock_admission(tx: &PostgresTransaction) -> Result<(), PostgresError> {
+pub(crate) async fn lock_admission(tx: &PostgresTransaction) -> Result<(), PostgresError> {
     tx.write(
         Q::insert_into("app_metadata")
             .value("key", "document_job_admission")

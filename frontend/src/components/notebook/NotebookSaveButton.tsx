@@ -71,14 +71,14 @@ export const NotebookSaveButton = memo(function NotebookSaveButton() {
             className="space-y-4"
           >
             <div className="space-y-2">
-              <label htmlFor="save-notebook" className="text-sm font-medium">
+              <label htmlFor="save-notebook" className="block text-sm font-medium">
                 Notebook
               </label>
               <select
                 id="save-notebook"
                 value={notebook}
                 onChange={(event) => setNotebook(event.target.value)}
-                className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="native-select h-10 w-full rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 {saved.notebooks.map((book) => (
                   <option key={book.notebookId} value={book.notebookId}>
@@ -92,7 +92,7 @@ export const NotebookSaveButton = memo(function NotebookSaveButton() {
               <div className="space-y-2">
                 <label
                   htmlFor="save-notebook-title"
-                  className="text-sm font-medium"
+                  className="block text-sm font-medium"
                 >
                   Notebook name
                 </label>

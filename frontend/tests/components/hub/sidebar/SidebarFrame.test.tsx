@@ -41,7 +41,7 @@ describe("SidebarFrame", () => {
 
     expect(markup).toContain("Deal Hub");
     expect(markup).not.toContain("Switch sidebar");
-    expect(markup).toContain("relative flex h-12 shrink-0 items-center gap-2");
+    expect(markup).toContain("relative mt-[9px] flex h-10 shrink-0 items-center gap-2");
     expect(markup).not.toContain("border-b border-outline-variant/70");
     expect(markup.indexOf("Deal Hub")).toBeLessThan(
       markup.indexOf("Current navigation"),

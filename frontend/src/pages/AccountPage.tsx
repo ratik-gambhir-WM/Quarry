@@ -1,6 +1,7 @@
 import { useState } from "react";
 import krispLogo from "../assets/integrations/krisp.png";
-import granolaLogo from "../assets/integrations/granola.svg";
+import { GranolaConnectionCard } from "../components/granola/GranolaConnectionCard";
+import { useSearchParams } from "react-router-dom";
 import { useUser } from "../auth/UserProvider";
 import { WorkspaceHomeShell } from "../components/hub/WorkspaceHomeShell";
 import { WorkspaceCard } from "../components/hub/WorkspaceCard";
@@ -10,10 +11,13 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
 import { Textarea } from "../components/ui/textarea";
 
-const tabClassName = "min-h-11 border-b-2 border-transparent px-1 text-sm font-medium data-[state=active]:border-primary data-[state=active]:text-primary";
+const tabClassName = "min-h-11 border-b-2 border-transparent px-0 text-sm font-medium data-[state=active]:border-primary data-[state=active]:text-primary";
 
 export function AccountPage() {
   const { user, logout } = useUser();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedTab = searchParams.get("tab");
+  const tab = requestedTab === "integrations" || requestedTab === "writing" ? requestedTab : "profile";
   const [pending, setPending] = useState(false);
   const [tone, setTone] = useState("Professional");
   const [length, setLength] = useState("Balanced");
@@ -33,7 +37,12 @@ export function AccountPage() {
           </p>
         </div>
 
-        <Tabs defaultValue="profile">
+        <Tabs value={tab} onValueChange={(value) => setSearchParams((previous) => {
+          const next = new URLSearchParams(previous);
+          if (value === "profile") next.delete("tab");
+          else next.set("tab", value);
+          return next;
+        })}>
           <TabsList aria-label="Settings sections" className="mb-8 justify-start gap-6 overflow-x-auto border-b border-outline-variant">
             <TabsTrigger className={tabClassName} value="profile">Profile</TabsTrigger>
             <TabsTrigger className={tabClassName} value="integrations">Integrations</TabsTrigger>
@@ -97,12 +106,12 @@ export function AccountPage() {
             <div className="mb-6">
               <h3 className="type-h3 text-text-main">Bring your tools together</h3>
               <p className="mt-2 text-sm leading-6 text-muted" id="integration-preview-note">
-                Connections are coming soon. These controls are a preview and do not connect your accounts.
+                Connect Granola to import meeting summaries and transcripts. Krisp is coming soon.
               </p>
             </div>
             <div className="grid gap-4 lg:grid-cols-2">
-              <IntegrationCard name="Krisp" description="Bring meeting notes and transcripts from Krisp into your deal workflow." logo={krispLogo} />
-              <IntegrationCard name="Granola" description="Keep your Granola meeting notes and transcripts alongside your deal context." logo={granolaLogo} />
+              <IntegrationCard name="Krisp" description="Bring meeting notes from Krisp into your deal workflow. Coming soon." logo={krispLogo} />
+              <GranolaConnectionCard />
             </div>
           </TabsContent>
 
@@ -116,7 +125,7 @@ export function AccountPage() {
               <div className="min-w-0 space-y-6" aria-describedby="writing-preview-note">
                 <div className="grid gap-5 sm:grid-cols-2">
                   <div className="space-y-2">
-                    <label htmlFor="writing-tone" className="text-sm font-medium text-text-main">Tone</label>
+                    <label htmlFor="writing-tone" className="block text-sm font-medium text-text-main">Tone</label>
                     <Select value={tone} onValueChange={setTone}>
                       <SelectTrigger id="writing-tone" className="w-full bg-surface-container-lowest"><SelectValue /></SelectTrigger>
                       <SelectContent>
@@ -127,7 +136,7 @@ export function AccountPage() {
                     </Select>
                   </div>
                   <div className="space-y-2">
-                    <label htmlFor="writing-length" className="text-sm font-medium text-text-main">Response length</label>
+                    <label htmlFor="writing-length" className="block text-sm font-medium text-text-main">Response length</label>
                     <Select value={length} onValueChange={setLength}>
                       <SelectTrigger id="writing-length" className="w-full bg-surface-container-lowest"><SelectValue /></SelectTrigger>
                       <SelectContent>
@@ -169,7 +178,7 @@ function IntegrationCard({ name, description, logo }: { name: string; descriptio
       </div>
       <h4 className="mt-5 text-base font-medium text-text-main">{name}</h4>
       <p className="mb-6 mt-2 flex-1 text-sm leading-6 text-muted">{description}</p>
-      <Button type="button" className="self-start" aria-describedby="integration-preview-note">Connect {name}</Button>
+      <Button type="button" className="self-start" disabled aria-describedby="integration-preview-note">Connect {name}</Button>
     </WorkspaceCard>
   );
 }

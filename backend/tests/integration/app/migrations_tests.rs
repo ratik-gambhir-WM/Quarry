@@ -13,7 +13,14 @@ async fn fresh_schema_reuses_and_detects_constraint_drift_without_discarding_dat
     .fetch_all(client.pool())
     .await
     .unwrap();
-    assert_eq!(tables.len(), 50); // schema 6 removes app registry and template memberships
+    assert_eq!(tables.len(), 52); // schema 8 scopes Granola import identities by content kind
+    let version: i64 = sqlx::query_scalar("SELECT version FROM quarry_schema_version")
+        .fetch_one(client.pool())
+        .await
+        .unwrap();
+    assert_eq!(version, 8);
+    let key: String = sqlx::query_scalar("SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conrelid='granola_imports'::regclass AND contype='p'").fetch_one(client.pool()).await.unwrap();
+    assert!(key.contains("content_kind"));
     assert!(!tables
         .iter()
         .any(|table| matches!(table.as_str(), "apps" | "app_templates")));
@@ -190,7 +197,7 @@ async fn previous_schema_version_is_rejected_without_resetting_records() {
         .execute(client.pool())
         .await
         .unwrap();
-    sqlx::query("UPDATE quarry_schema_version SET version=1")
+    sqlx::query("UPDATE quarry_schema_version SET version=6")
         .execute(client.pool())
         .await
         .unwrap();

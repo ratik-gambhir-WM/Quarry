@@ -106,12 +106,12 @@ function AnalysisSidebar({ dealId, dealName, email, navigationState, section, on
         navigationState={navigationState}
         profileSubtitle={dealName}
         headerStart={
-          <Button asChild className="size-[1.6rem] text-sidebar-muted" size="icon" variant="ghost">
+          <Button asChild className="size-8 text-sidebar-muted" size="icon" variant="ghost">
             <Link aria-label="Go to home page" state={navigationState} to="/hub" title="Home"><House aria-hidden="true" className="size-3.5" /></Link>
           </Button>
         }
         headerContent={
-          <TabsList aria-label="Analysis sidebar views" className="relative mx-auto grid h-7 w-48 max-w-full grid-cols-2 rounded-lg border border-outline-variant bg-sidebar-selected p-0.5">
+          <TabsList aria-label="Analysis sidebar views" className="relative grid h-8 w-full grid-cols-2 rounded-lg border border-outline-variant bg-sidebar-selected p-0.5">
             <TabsIndicator className="inset-y-0.5 left-0.5 w-[calc((100%-0.25rem)/2)] rounded-md" style={{ transform: sidebarView === "analysis" ? "translateX(100%)" : "translateX(0)" }} />
             <TabsTrigger className="relative z-10 h-full rounded-md text-xs leading-4 text-sidebar-muted data-[state=active]:text-on-primary-container" value="deal-room">Deal Room</TabsTrigger>
             <TabsTrigger className="relative z-10 h-full rounded-md text-xs leading-4 text-sidebar-muted data-[state=active]:text-on-primary-container" value="analysis">Analysis</TabsTrigger>
@@ -122,7 +122,7 @@ function AnalysisSidebar({ dealId, dealName, email, navigationState, section, on
           <DealRoomSidebarNavigation activeDealId={dealId} activeSection="analysis" navigationState={navigationState} disableActiveLink />
         </TabsContent>
         <TabsContent value="analysis" forceMount hidden={sidebarView !== "analysis"}>
-          <nav aria-label="Analysis sections" className="space-y-1 pt-2">
+          <nav aria-label="Analysis sections" className="space-y-1">
             {sections.map(({ value, label, icon: Icon }) => (
               <Button
                 key={value}

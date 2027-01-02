@@ -54,7 +54,7 @@ export function GlobalVaultPage() {
             />
           </div>
 
-          <div className="mt-6 grid gap-4 lg:grid-cols-2">
+          <div className="mt-6 grid gap-6 lg:grid-cols-2">
             <SelectionDetails
               emptyLabel="No files selected"
               selectedItems={fileSelection.fileNames}
@@ -81,7 +81,7 @@ export function GlobalVaultPage() {
             </div>
           </div>
 
-          <div className="mt-6 min-h-[220px] rounded-[19px] border border-dashed border-primary/18 bg-white/65 p-6">
+          <div className="mt-6 min-h-[220px] rounded-xl border border-dashed border-primary/18 bg-white/65 p-6">
             {emptyMarkdown.trim() ? (
               <div className="vault-markdown text-[16px] leading-7 text-text-main">
                 <ReactMarkdown remarkPlugins={[remarkGfm]}>
@@ -89,7 +89,7 @@ export function GlobalVaultPage() {
                 </ReactMarkdown>
               </div>
             ) : (
-              <div className="flex h-full min-h-[172px] items-center justify-center rounded-[15px] bg-surface-container-low/60 px-6 text-center">
+              <div className="flex h-full min-h-[172px] items-center justify-center rounded-lg bg-surface-container-low/60 px-6 text-center">
                 <p className="text-[16px] text-muted">No data available yet</p>
               </div>
             )}
@@ -134,7 +134,7 @@ function UploadField({
       </span>
       <input
         accept={accept}
-        className="rounded-[22px] border border-primary/16 bg-white px-5 py-4 text-[14px] text-text-main shadow-[0_8px_20px_rgba(7,1,84,0.04)] file:mr-4 file:rounded-full file:border-0 file:bg-primary/10 file:px-4 file:py-2 file:text-[13px] file:font-semibold file:text-primary hover:file:bg-primary/14"
+        className="rounded-xl border border-primary/16 bg-white px-5 py-4 text-[14px] text-text-main shadow-[0_8px_20px_rgba(7,1,84,0.04)] file:mr-4 file:rounded-md file:border-0 file:bg-primary/10 file:px-4 file:py-2 file:text-[13px] file:font-semibold file:text-primary hover:file:bg-primary/14"
         multiple
         onChange={handleChange}
         ref={inputRef}
@@ -160,7 +160,7 @@ function SelectionDetails({
   const remainingCount = Math.max(totalCount - previewItems.length, 0);
 
   return (
-    <div className="rounded-[16px] border border-white/80 bg-white/70 p-5 shadow-[0_8px_20px_rgba(7,1,84,0.04)]">
+    <div className="rounded-xl border border-white/80 bg-white/70 p-5 shadow-[0_8px_20px_rgba(7,1,84,0.04)]">
       {totalCount ? (
         <div className="space-y-3">
           <p className="text-[13px] font-semibold text-text-main">

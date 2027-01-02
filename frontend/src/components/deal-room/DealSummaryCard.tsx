@@ -212,7 +212,7 @@ function ResourceRow({ resource }: { resource: DealResource }) {
   return (
     <div
       aria-disabled="true"
-      className="flex w-full items-center gap-2 rounded-lg px-0 py-2 opacity-70"
+      className="flex w-full items-center gap-2 rounded-lg border border-transparent px-0 py-2 opacity-70"
       role="listitem"
     >
       {content}

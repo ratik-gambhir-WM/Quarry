@@ -68,7 +68,7 @@ export function DataRoomExplorer({
         headerStart={
           <Button
             asChild
-            className="size-[1.6rem] text-sidebar-muted"
+            className="size-8 text-sidebar-muted"
             size="icon"
             variant="ghost"
           >
@@ -80,7 +80,7 @@ export function DataRoomExplorer({
         headerContent={
           <TabsList
             aria-label="Sidebar views"
-            className="relative mx-auto grid h-7 w-48 max-w-full grid-cols-2 rounded-lg border border-outline-variant bg-sidebar-selected p-0.5"
+            className="relative grid h-8 w-full grid-cols-2 rounded-lg border border-outline-variant bg-sidebar-selected p-0.5"
           >
             <TabsIndicator
               className="inset-y-0.5 left-0.5 w-[calc((100%-0.25rem)/2)] rounded-md"
@@ -108,11 +108,11 @@ export function DataRoomExplorer({
               />
             </TabsContent>
             <TabsContent value="data-room" forceMount hidden={sidebarView !== "data-room"}>
-              <nav aria-label="Data room files" className="space-y-2 pt-2">
+              <nav aria-label="Data room files" className="space-y-2">
                 <div className="flex items-center gap-1">
                   <Button
                     aria-current={filesSelected ? "page" : undefined}
-                    className="min-w-0 flex-1 justify-start text-sidebar-text aria-current:bg-sidebar-selected"
+                    className="min-w-0 flex-1 justify-start gap-2 font-normal text-sidebar-text aria-current:bg-sidebar-selected"
                     onClick={onShowFiles}
                     variant="ghost"
                   >
@@ -141,7 +141,7 @@ export function DataRoomExplorer({
                 <Accordion type="multiple" className="gap-1">
                   {categories.map(([category, files]) => (
                     <AccordionItem className="border-0!" key={category} value={category}>
-                      <AccordionTrigger className="items-center gap-2 px-2 py-2 text-[13px] text-sidebar-text hover:bg-sidebar-hover hover:no-underline">
+                      <AccordionTrigger className="items-center gap-2 py-2 pr-2 pl-3 text-[13px] text-sidebar-text hover:bg-sidebar-hover hover:no-underline">
                         <span className="flex min-w-0 items-start gap-2">
                           <Icon
                             aria-hidden="true"

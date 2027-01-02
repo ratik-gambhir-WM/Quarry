@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { DialogBackdrop } from "../ui/DialogBackdrop";
 import { DialogHeader } from "../ui/DialogHeader";
+import { Button } from "../ui/button";
 import { Icon } from "../ui/Icon";
 import { ModalTextField } from "../ui/ModalField";
 
@@ -82,22 +83,23 @@ export function ConnectSharePointModal({
             Connection submission is coming soon.
           </p>
           <div className="flex items-center gap-3">
-            <button
-              className="rounded-full px-5 py-3 text-[13px] font-semibold text-muted transition hover:bg-surface-container-high hover:text-text-main focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-fixed"
+            <Button
+              size="lg"
+              variant="ghost"
               onClick={onClose}
               type="button"
             >
               Cancel
-            </button>
-            <button
-              className="inline-flex min-w-[132px] cursor-not-allowed items-center justify-center gap-2 rounded-full bg-primary-container px-6 py-3 text-[13px] font-semibold text-on-primary-container opacity-50"
+            </Button>
+            <Button
+              size="lg"
               disabled
               title="Connection submission is coming soon"
               type="button"
             >
               <Icon className="h-4 w-4" name="sharepoint" />
               <span>Connect</span>
-            </button>
+            </Button>
           </div>
         </footer>
       </section>

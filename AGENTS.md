@@ -98,7 +98,7 @@ configuration. Do not invent scripts that do not exist.
 - Bootstrap's main API assembly initializes one template engine for the facade, native routes
   and shutdown lifecycle; there is no alternate template backend or service selector.
 - `app/schema.sql` owns the fresh PostgreSQL schema, extending the former SQLite marker-18 data model;
-  `app/migrations.rs` initializes/validates version 6, checksums and catalog fingerprints.
+  `app/migrations.rs` initializes/validates version 8, checksums and catalog fingerprints.
   Bootstrap passes one bounded asynchronous `PostgresClient` pool to product and template
   repositories. The database is `Quarry`; tests require a separate `_test` database and isolated
   schemas. Old SQLite files and retired graph stores remain outside schema initialization; no import/fallback exists.
@@ -189,7 +189,7 @@ request -> router -> handler -> service -> repository/client
 - PostgreSQL is canonical for users, deals, logical files, immutable versions, blobs, notebooks
   and embedded templates/assets/previews/classification/embeddings. The dedicated database is `Quarry`.
 - Documents own chunks, pgvector embeddings, GIN lexical metadata, original bytes, identities,
-  activity and durable job results in PostgreSQL schema 6. One retained transaction publishes the
+  activity and durable job results in PostgreSQL schema 8. One retained transaction publishes the
   complete document; accepted input/image checkpoints are separate from canonical commit.
   See `docs/ARCHITECTURE.md` for profiles, readiness, limits, attempts and recovery.
 - Notebook native snapshots, active pgvector/GIN artifacts and terminal save jobs commit atomically;
@@ -200,7 +200,7 @@ request -> router -> handler -> service -> repository/client
   a ready template has exactly its current subject and capability vectors (deferred pair check).
   The architecture suite rejects retired graph publication and projection paths. Never delete retained graph
   stores/volumes without separate authorization.
-- Startup initializes an empty selected schema or validates schema 6, checksums, catalog/indexes,
+- Startup initializes an empty selected schema or validates schema 8, checksums, catalog/indexes,
   vector extension readiness and document/notebook/template complete-set invariants. It never drops data. Unknown
   nonempty layouts fail intact; there is no populated-schema upgrade, import or fallback. An MVP
   reset follows the dated MVP policy above and uses the guarded reset utility, never an automatic retry.
@@ -339,8 +339,13 @@ being changed, keep abstractions proportional to its complexity, and preserve un
   alone is not a reason to delay a caller-only check.
 - Keep handlers thin and body-consuming extractors last. Check every client-controlled path,
   query, header, JSON, and multipart value at the HTTP handler boundary before invoking product
-  work. Put reusable request-validation functions in handler-owned `handler/validate.rs` modules;
-  use `validate.rs`, not `validation.rs` or a generic `file.rs`, for dedicated validation modules.
+  work. Put request-validation functions in the feature's `validate.rs`, alongside `handler.rs`,
+  and declare the module in the feature's `mod.rs`. Do not create a `handler/` directory just to
+  hold validation, and do not use `handler/validate.rs`, `validation.rs`, or a generic `file.rs`.
+  Handlers must call these validation functions directly before invoking services. The sibling
+  file still belongs to the HTTP handler layer; services, repositories, models and adapters must
+  not call or import request-validation helpers. Keep shared HTTP-independent parsers and
+  state-dependent integrity/authorization checks in their existing owning layers.
   Multipart extraction and streaming size limits may live in a handler-owned `upload.rs`.
   Models hold data; services and adapters must not own request-shape validation or HTTP errors.
 - Authenticate and authorize requests at the HTTP boundary before protected product work.
@@ -424,7 +429,7 @@ Real vector codec tests additionally require pgvector 0.8.6 provisioned once in 
 `quarry_extensions` schema of the selected `_test` database. Use the explicit
 `backend/tools/provision-pgvector.sql` procedure in `docs/ARCHITECTURE.md`; tests and
 application startup never install or drop the extension. Document storage/search and durable
-jobs now use schema 6.
+jobs now use schema 8.
 
 Do not use `cargo run` as a routine check. Startup initializes/validates PostgreSQL and resumes durable template stages. Tests never reset the development database.
 

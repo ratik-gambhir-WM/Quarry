@@ -104,8 +104,13 @@ async fn deletion_http_checks_identity_owner_and_syntax_before_accepting_and_hid
     assert_eq!(headers["cache-control"], "no-store");
     assert_eq!(headers["location"], op["statusUrl"].as_str().unwrap());
     let repeat = request(&app, "DELETE", "/api/deals/DEAL-DELETE-HTTP", Some(1)).await;
-    assert_eq!(repeat.0, StatusCode::ACCEPTED);
-    assert_eq!(repeat.2["deletionId"], op["deletionId"]);
+    // The independent cleanup worker can finish between the two DELETE requests.
+    if repeat.0 == StatusCode::ACCEPTED {
+        assert_eq!(repeat.2["deletionId"], op["deletionId"]);
+    } else {
+        assert_eq!(repeat.0, StatusCode::NO_CONTENT);
+        assert_eq!(repeat.2, Value::Null);
+    }
     for actor in [1, 2] {
         assert_eq!(
             request(&app, "GET", "/api/v1/deals/DEAL-DELETE-HTTP", Some(actor))

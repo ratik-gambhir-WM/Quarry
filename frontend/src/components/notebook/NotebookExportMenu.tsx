@@ -77,7 +77,6 @@ export function NotebookExportMenu({ note }: { note?: NotebookDraft }) {
             <Button
               variant="ghost"
               size="sm"
-              className="rounded-full"
               disabled={!note || state.status === "pending"}
             />
           }
@@ -91,7 +90,7 @@ export function NotebookExportMenu({ note }: { note?: NotebookDraft }) {
           className="w-[180px] rounded-[18px] p-1.5"
         >
           <DropdownMenuItem
-            className="min-h-[34px] rounded-full px-3 text-[13px] focus:bg-[var(--theme-workspace-chrome)]"
+            className="min-h-[34px] rounded-md px-3 text-[13px] focus:bg-[var(--theme-workspace-chrome)]"
             onSelect={() => {
               void exportNote("markdown");
             }}
@@ -103,7 +102,7 @@ export function NotebookExportMenu({ note }: { note?: NotebookDraft }) {
             </span>
           </DropdownMenuItem>
           <DropdownMenuItem
-            className="min-h-[34px] rounded-full px-3 text-[13px] focus:bg-[var(--theme-workspace-chrome)]"
+            className="min-h-[34px] rounded-md px-3 text-[13px] focus:bg-[var(--theme-workspace-chrome)]"
             onSelect={() => {
               void exportNote("html");
             }}

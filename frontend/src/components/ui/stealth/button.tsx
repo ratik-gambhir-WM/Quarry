@@ -13,16 +13,16 @@ const sizes: Record<
   { box: string; gap: string; start: string; end: string }
 > = {
   sm: {
-    box: "h-7 rounded-md px-2 text-[12px] [&_svg:not([class*='size-'])]:size-3.5",
-    gap: "gap-1.5",
-    start: "pl-1.5",
-    end: "pr-1.5",
-  },
-  md: {
-    box: "h-8 rounded-lg px-2.5 text-[12.5px] [&_svg:not([class*='size-'])]:size-4",
+    box: "h-7 rounded-md px-2.5 text-[12px] [&_svg:not([class*='size-'])]:size-3.5",
     gap: "gap-1.5",
     start: "pl-2",
     end: "pr-2",
+  },
+  md: {
+    box: "h-8 rounded-lg px-3 text-[13px] [&_svg:not([class*='size-'])]:size-4",
+    gap: "gap-1.5",
+    start: "pl-2.5",
+    end: "pr-2.5",
   },
   lg: {
     box: "h-9 rounded-lg px-3 text-[13px] [&_svg:not([class*='size-'])]:size-4",

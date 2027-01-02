@@ -4,6 +4,7 @@ import { runtime } from "@quarry/runtime";
 import { WorkspaceHeader } from "../components/hub/WorkspaceHeader";
 import { WorkspaceHomeShell } from "../components/hub/WorkspaceHomeShell";
 import { Icon } from "../components/ui/Icon";
+import { Button } from "../components/ui/stealth/button";
 import {
   buildActivityLogExport,
   clearActivityLog,
@@ -113,7 +114,7 @@ export function LogsPage() {
         <section className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
           <div>
             <div className="flex items-center gap-2">
-              <span className="h-2.5 w-2.5 rounded-full bg-emerald-500 shadow-[0_0_0_4px_rgba(16,185,129,0.12)]" />
+              <span className="ml-1 h-2.5 w-2.5 rounded-full bg-emerald-500 shadow-[0_0_0_4px_rgba(16,185,129,0.12)]" />
               <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-muted">
                 Live session capture
               </p>
@@ -129,23 +130,24 @@ export function LogsPage() {
           </div>
 
           <div className="flex items-center gap-2">
-            <button
-              className="inline-flex items-center gap-2 rounded-xl border border-outline-variant bg-surface px-4 py-2.5 text-[12px] font-semibold text-text-main transition hover:bg-surface-container-low"
+            <Button
               disabled={entries.length === 0 || exporting}
+              leadingIcon={<Icon className="size-4" name="upload" />}
               onClick={() => void handleExport()}
+              size="lg"
               type="button"
             >
-              <Icon className="h-4 w-4" name="upload" />
               {exporting ? "Exporting…" : "Export JSON"}
-            </button>
-            <button
-              className="rounded-xl border border-outline-variant px-4 py-2.5 text-[12px] font-semibold text-muted transition hover:border-error/30 hover:bg-error/5 hover:text-error disabled:opacity-45"
+            </Button>
+            <Button
               disabled={entries.length === 0}
               onClick={handleClear}
+              size="lg"
               type="button"
+              variant="ghost"
             >
               Clear session
-            </button>
+            </Button>
           </div>
         </section>
 
@@ -175,7 +177,7 @@ export function LogsPage() {
               <label className="sr-only" htmlFor="logs-search">Search logs</label>
               <SearchField
                 id="logs-search"
-                className="h-11 rounded-xl bg-surface text-[13px] text-text-main placeholder:text-muted/75"
+                className="h-9 bg-surface text-[13px] text-text-main placeholder:text-muted/75"
                 clearLabel="Clear log search"
                 onValueChange={setSearch}
                 placeholder="Search endpoint, event, status, or payload…"
@@ -284,7 +286,7 @@ function FilterSelect({
     <label>
       <span className="sr-only">Filter by {label.toLocaleLowerCase()}</span>
       <select
-        className="h-11 min-w-36 rounded-xl border border-outline-variant bg-surface px-3 text-[12px] font-semibold text-text-main outline-none transition focus:border-primary"
+        className="native-select h-9 w-full min-w-36 rounded-lg border border-outline-variant bg-surface px-3 text-[13px] font-medium text-text-main outline-none transition focus:border-primary"
         onChange={(event) => onChange(event.target.value)}
         value={value}
       >
@@ -323,7 +325,7 @@ function LogRow({
         type="button"
       >
         <span
-          className={`mt-0.5 inline-flex min-w-14 justify-center rounded-md border px-2 py-1 text-[9px] font-bold uppercase tracking-[0.12em] ${statusStyles[entry.status]}`}
+          className={`mt-px inline-flex min-w-16 justify-center rounded-md border px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.12em] ${statusStyles[entry.status]}`}
         >
           {entry.status}
         </span>
@@ -349,7 +351,7 @@ function LogRow({
           ) : null}
         </span>
 
-        <span className="flex items-center gap-2 whitespace-nowrap text-[11px] text-muted">
+        <span className="flex min-h-5 items-center gap-2 whitespace-nowrap text-[11px] text-muted">
           <time dateTime={entry.occurredAt}>
             {formatTime(entry.occurredAt)}
           </time>

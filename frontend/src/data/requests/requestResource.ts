@@ -76,6 +76,11 @@ export function createRequestResource<T>(
     },
     refresh,
     revalidate,
+    replace(value: T) {
+      generation++;
+      running = false;
+      publish({ status: "ready", value, pending: false });
+    },
     update: (request: (value: T) => Promise<T>) => {
       if (snapshot.status !== "ready" || running) return;
       const value = snapshot.value;

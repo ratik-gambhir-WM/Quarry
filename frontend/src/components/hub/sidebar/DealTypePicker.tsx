@@ -18,11 +18,11 @@ export function CodeSelect<T extends string>({
   onChange: (value: T) => void;
 }) {
   return (
-    <label className="grid gap-2 text-sm font-medium">
+    <label className="grid content-start gap-2 text-sm font-medium">
       {displayLabel ?? label}
       <select
         aria-label={displayLabel ? label : undefined}
-        className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+        className="native-select h-8 w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-2.5 text-sm shadow-sm"
         value={value}
         onChange={(event) => {
           const selected = options.find(

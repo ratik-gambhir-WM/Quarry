@@ -350,11 +350,13 @@ Home shows responsive active-deal cards from the existing workspace resource abo
 Cards reuse `WorkspaceCard`, show target company, stage, engagement and expected close, and link
 to the Deal Room with preserved navigation state. Closed and Pencils Down deals are excluded;
 archived deals are already filtered by the workspace provider. Loading skeletons, an empty state
-and the shared error/retry notice keep resource states distinct. Explicit demo mode remains labelled
+and the shared error/retry notice keep resource states distinct. The empty state reuses the local
+Ilinxa component without a card frame. Home uses the configured shadcn Lucide icon set for deal,
+empty-state and saved-file icons. Explicit demo mode remains labelled
 by the workspace shell. The Assistant remains available through workspace navigation.
 The saved-work samples expose no file-opening or deal-filter actions because they are not backed
-by those integrations. Their tabs are labelled Recently Opened files, Files to Review, and Working
-Papers, and wrap on narrow screens to avoid horizontal page overflow. The profile menu opens above
+by those integrations. Their tabs are labelled Recently opened files, Files to review, and Working
+papers, and wrap on narrow screens to avoid horizontal page overflow. The profile menu opens above
 the sidebar identity with a verified name
 and initials avatar, Settings navigation, a Feedback submenu marked coming soon, and session
 logout with pending feedback. Feedback does not submit data. It uses the shared Radix dropdown primitive for keyboard
@@ -366,8 +368,9 @@ and compact corners, with a searchable, expandable Key Questions list. Deals kee
 remain reachable. Search opens a collision-aware popover with a full-width field, and Escape or
 Close clears the filter and restores trigger focus. It distinguishes initial loading, request failure,
 an empty portfolio, and a filtered-to-empty result; table text and headers align left for easier comparison. Dialog, empty,
-and error content widths use explicit rem limits: the custom `--spacing-sm/md/lg/xl` tokens collide
-with Tailwind's named `max-w-*` utilities. The profile subtitle uses the actual deal context when
+and error content widths use explicit rem limits or the named `max-w-xs` to `max-w-xl` utilities; the
+theme declares matching `--max-width-*` values because the custom `--spacing-sm/md/lg/xl` tokens would
+otherwise capture those names. The profile subtitle uses the actual deal context when
 provided, otherwise “Your workspace,” rather than a fixture-backed deal name.
 
 The product tree is wrapped in `UserProvider`, backed by one session store with an origin-scoped
@@ -539,8 +542,12 @@ global state or query-cache library.
 - `AccountPage` reads the verified `UserProvider` profile and presents embedded Profile, Integrations,
   and AI writing style tabs within the workspace surface. Profile retains session sign-out.
   Krisp and Granola cards use locally bundled official brand icons while retaining Quarry card
-  surfaces and typography. They remain disconnected with no-op Connect controls; no integration requests
-  are made. Tone, response length, and custom instructions are route-local preview state, retained
+  surfaces and typography. Granola loads its status when Integrations opens. Its disconnected card
+  contains an inline masked personal API-key field and Connect Granola action; replacement and
+  confirmed disconnect use dialogs. The field remains visible but disabled when the server reports
+  the integration unavailable, alongside an enablement explanation and retry. Krisp remains a disabled preview. `?tab=integrations` opens the
+  tab directly. Personal keys live only in the mounted password form and are cleared on success,
+  dismissal, or session change; replacement failures preserve the current connection. Tone, response length, and custom instructions are route-local preview state, retained
   across tab switches but discarded on leaving the page; they do not configure AI or persist preferences.
   Profile-menu navigation commits `/hub/account` immediately; it does not fetch a public profile
   from a router-supplied email. The account view does not support profile editing.
@@ -711,16 +718,20 @@ global state or query-cache library.
   Deal Room tabs and both Deliverables headers occupy the same fixed-height `WorkspaceMain` header
   rail and bottom divider inside the persistent `WorkspaceShell`. The overview
   section enables Overview, Deal Activity, Site Visits, File Summary, Scope, Team, and Search documents.
-  Deal Activity shows persisted activity for saved deals through a Quarry-themed Stealth activity
+  Deal Activity keeps the editable session calendar and displays a flat, divided list of personal
+  Granola notes immediately below it for saved deals. It starts with five notes, and each row opens the
+  import dialog for that note. It is followed by persisted activity through a Quarry-themed Stealth activity
   feed with day groups, event icons, exact timestamp labels, and a responsive timeline. Icons use
   semantic colors: green for uploads/additions/creation, red for removal/deletion, amber for edits,
   purple for ownership transfers, and blue for other history; action labels retain the meaning
   independently of color. It retains the API’s oldest-first cursor order; loading, empty, retry,
   and paginated states remain owned by the existing request resource. Site Visits follows it and restores the
   existing editable calendar and tasks beneath the persistent tab header. Its Key deal meetings
-  section lists calendar entries categorized as Key Meeting / Call with their names, dates, and
-  transcript availability. Granola is disconnected; Connect Granola is a no-op placeholder and
-  no transcript fetching or integration flow is implemented. Demo Deal
+  section lists calendar entries categorized as Key Meeting / Call with their names and dates.
+  Its Granola panel links disconnected users to Settings and exposes Import from Granola to users
+  with Upload. The shared dialog browses notes with Load more, labels dates as Created, and imports
+  one summary or raw transcript after explicit deal-sharing/OpenAI disclosure. Notes are not linked
+  to calendar entries. Demo deals have no Granola panel. Demo Deal
   Activity retains its fixture timeline. Site Visits calendar edits remain session-only and do not
   create persisted activity events or durable visit records. Enabled tabs use the `section` query parameter, with Overview
   as the default; tab navigation preserves router state and supports refresh, Back, and Forward.
@@ -760,7 +771,7 @@ global state or query-cache library.
   The File type column displays this artwork in place of visible type text, retaining a
   screen-reader type label; the File column shows only the filename, with folder context in
   its tooltip and no folder/uploader subtitle.
-  Grid headers and file metadata values are centered within their columns.
+  Grid headers and file metadata values align left, and the File header sits over the file names.
   The same format resolver supplies the type labels/filter, including Markdown, images,
   presentations, and text; official artwork provenance and license are retained alongside the
   assets under `frontend/src/assets/file-types/fluent/`. No runtime third-party icon requests or
@@ -825,7 +836,7 @@ operational failures.
 | Global Vault | File/folder staging UI | Summary behavior is placeholder |
 | Initiative Vault | Compact page-embedded ReUI library table without an outer card beneath a Workspace library heading, with an explicit Sample data label, scrollable category filters/counts, a combined search/shared-Select toolbar, result counts, and filter reset; project, practice area, and creator metadata are separate, with unavailable values shown as a dash | Data remains fixture-derived; filters are page-local and do not query the API. Empty categories show no matches; category/project changes use the shared interruptible content motion (instant for keyboard/reduced motion). File opening, favorites, and category-specific creation are not implemented |
 | Logs | View/export/clear bounded activity log | Session-local only |
-| Account/profile | Embedded settings with Profile, Integrations (Krisp and Granola), and AI writing style tabs; verified provider-owned profile and session sign-out | Integrations are disconnected UI previews; writing preferences are page-local and do not affect AI; no profile editing or recovery; theme picker remains unavailable |
+| Account/profile | Embedded settings with Profile, Integrations (Krisp and Granola), and AI writing style tabs; verified provider-owned profile and session sign-out | Granola connection and summary/transcript import UI is implemented; Krisp remains a disabled preview; writing preferences are page-local and do not affect AI; no profile editing or recovery; theme picker remains unavailable |
 
 ### 5.6 UI and styling system
 
@@ -850,6 +861,12 @@ the same dark-blue token as Chat Send. Shared Radix menus/selects and Base UI se
 use that dark blue with white labels, descriptions, icons and checkmarks; destructive menu
 actions retain their error treatment. The retained dark palette changes tokens rather than
 component structure, but is currently disabled by `DARK_THEME_ENABLED` in `useThemeMode.tsx`.
+
+Corner radii ascend from one `--radius` base (`md` 8px, `lg` 10px, `xl` 14px), so 28–36px controls
+render as rounded rectangles. Both shared button families use 13px labels with 12px side padding at
+the default 32px height and 12px labels at 28px. Feature code uses those buttons instead of
+hand-built ones. Product native selects add `native-select` to draw the chevron inside the field padding. The
+sidebar header and the 40px main rail share one centre line.
 
 Deal Resources maps persisted HTTPS SOW, fact-sheet, SharePoint, and request-list URLs to external
 links and keeps each resource icon, title, and availability badge on one horizontal row; only an
@@ -987,8 +1004,8 @@ the content hook also cancels when the preference changes. Native animation supp
 These controls are shared by the web and desktop UI; they do not alter the transport boundary.
 
 The Assistant keeps the 40-pixel `WorkspaceHeader` rail and its `Assistant` title, and
-uses Assistant-only, text-only Deal Hub and Chat tabs in a connected rounded track with a
-sliding navy pill and white selected text, matching the Data Room sidebar switcher. Chat is initially active and contains the
+uses Assistant-only, text-only Deal Hub and Chat tabs in a connected full-width rounded track with a sliding
+navy indicator and white selected text, matching the Data Room sidebar switcher. Chat is initially active and contains the
 persisted previous-chat list plus a New chat action backed by the remote thread runtime; selecting
 a previous chat shows a message-history skeleton until its stored messages load. Deal
 Hub swaps the same sidebar body to the normal home navigation without changing the Assistant URL
@@ -1238,8 +1255,8 @@ textTruncated}` with the file aggregate. The existing list route returns this ne
 missing/null classification on older files returns null, and malformed non-null results fail the
 read. Classification failure/refusal or embedding failure fails the current attempt without
 canonical publication. Retry can repeat provider calls; terminal/current-content replay skips both.
-Current membership, profile, attempt and lease guards still protect publication. Schema 6,
-upload/SSE responses, search ranking and deal scopes are unchanged. There is no backfill, new
+Current membership, profile, attempt and lease guards still protect publication.
+Classification uses the existing upload/SSE responses, search ranking and deal scopes. There is no backfill, new
 worker, reclassification command, UI badge or historical classification projection. The explicit guarded
 MVP reset recognizes the retired `document_classifications` table as a legacy product object
 and removes it without recreating it. Labels describe
@@ -1450,9 +1467,9 @@ asset responses retain image rendering but apply a CSP sandbox without permissio
 and network resources, and allow only inline
 styles and embedded data images; direct navigation cannot grant an SVG the API's origin.
 
-PostgreSQL is canonical and the only template store; see [PostgreSQL storage](#91-shared-postgresql-schema-version-6).
+PostgreSQL is canonical and the only template store; see [PostgreSQL storage](#91-shared-postgresql-schema-version-8).
 Templates share the product `PostgresClient` pool and selected database. `app/schema.sql` owns the
-fresh final schema; `app/migrations.rs` initializes or validates PostgreSQL schema version 6 with
+fresh final schema; `app/migrations.rs` initializes or validates PostgreSQL schema version 8 with
 checksums and catalog fingerprints. There is no data migration or startup reset. Unknown or damaged
 layouts fail without deletion. Templates, image bytes, previews, metadata,
 classification, lexical postings and typed vector pairs are transactional. Indexed lexical term
@@ -1672,6 +1689,90 @@ The dialog distinguishes acceptance from completion, supports status-check retri
 DELETE, and reports blocked cleanup with an operation reference. Closing after acceptance stops
 local polling while durable work continues; cancelling before submission sends no request.
 
+### 7.9 Personal Granola connections and explicit imports
+
+All operations require a verified Quarry session; web and desktop share the contract and existing
+native GET/POST/DELETE relays. `await api.granola()` loads the provider adapter only when used,
+preserving both startup budgets. Settings (`/hub/account?tab=integrations`) owns personal connection
+management through an inline key form on the Granola card, with dialogs for replacement and
+confirmed disconnect. Successful connection clears the key and focuses Replace key; disconnect
+returns focus to the inline field. Keys are also discarded when leaving Integrations or signing out.
+Saved-deal Activity includes a note list below its session calendar; Site Visits offers
+an import dialog. Both use the shared runtime contract and Upload capability. A form-owned hook
+owns connection changes; feature hooks own note paging and import lifecycle. Session/deal/dialog
+lifetimes invalidate late responses and release subscriptions. Focus revalidation resets note lists
+and import dialogs when the saved connection's `connectedAt` changes, discarding prior-account
+selections and local tracking. An unchanged connection preserves the mounted list and focus.
+Rejected paging cursors retain visible notes but clear the cursor so Retry notes restarts from
+the first page and replaces the list; transient failures retry the same page.
+The shared `followProcessFileJob`
+function owns upload/import progress, reconnect backoff, stale-stream suppression and synchronous
+terminal replay cleanup; reconnecting never resubmits a document. Closing stops local tracking,
+while accepted jobs continue on the server. Imported/already-imported results link to the Data Room,
+which reloads its file list on navigation. Only Krisp remains a preview.
+
+| Method | Path | Input / response |
+| --- | --- | --- |
+| GET | `/connections/granola` | `{available, connected, connectedAt}`; timestamp nullable, never credentials |
+| POST | `/connections/granola` | `{apiKey}`; checks Granola before saving/replacing, returns status |
+| DELETE | `/connections/granola` | 204; deletes credential, retaining imported documents |
+| GET | `/connections/granola/notes` | Optional opaque `cursor`; `{items:[{id,title,ownerName,createdAt}], nextCursor}`; title/owner/cursor nullable |
+| POST | `/deals/{deal_id}/granola/import` | `{noteId, content?: "summary" | "transcript"}` (summary default); 202 `{jobId,filename}` or 200 `{fileId}` for an existing import |
+
+`domains/integrations/granola` owns the handler, service, repository, model, credential handling and
+route modules; each integration lives under its own provider directory. `adapters/granola` uses the
+injected shared reqwest client against the documented public API, with a 20-second request deadline,
+4 MiB response bound, 30-note pages and no retries. Incoming keys (4096 bytes), cursors (512 bytes) and case-insensitive
+`not_` IDs are checked by handlers before product work. Provider rejection is 400 when connecting
+and 409 for saved keys; missing connections are 409. Granola/deal capability denials are 403 with
+distinct messages; non-members retain Quarry’s resource-hiding 404. Missing/unsummarized notes are
+404, and rate limits/outages/unconfigured capability are 503. Granola errors never become Quarry
+session 401s or authentication rate-limit messages.
+Granola routes use no-store responses; the private web transport and native relay omit request/
+response content from activity details.
+
+Each user owns one AES-256-GCM encrypted key, with a random 96-bit nonce and authenticated
+provider/version/user binding. `QUARRY_GRANOLA_ENCRYPTION_KEY` stays server-only, redacted and stable
+across restarts; replacing/losing it requires reconnecting users. Disconnect works even while the
+capability is disabled. Granola's public API has no key-kind introspection, so supplying a personal
+key is a user responsibility; Quarry does not configure a shared workspace key.
+
+The import boundary requires Upload before Granola I/O and omits the deal-wide admission hold so
+slow provider calls do not delay deletion. A repeatable-read lookup can return an existing file or
+active job. The final write transaction acquires the existing document queue lock before the deal
+authority lock, rechecks Upload, and commits the unique `(deal_id,note_id,content_kind)` mapping and normal durable
+job together. The mapping references the scoped input identity, from which the winning file ID is
+resolved, because a canonical file does not exist until publication. It survives terminal-job pruning;
+failed/pruned jobs without a file can be retried. There is no extra import worker or queue.
+The normal worker rechecks permissions/attempt leases and publishes file, preview/search artifacts
+and activity through the existing document transaction. Deal deletion cascades import mappings.
+
+Markdown bytes contain a fixed-order title, scheduled date (creation fallback), attendees and source
+URL, followed by the selected content, with no import timestamp. Summary imports use summary
+Markdown (plain-summary fallback); raw transcript imports use the official
+[`GET /v1/notes/{note_id}/transcript`](https://docs.granola.ai/api-reference/get-transcript)
+endpoint, fetch sequential 100-item cursor pages, and preserve the original text, speaker name,
+diarization label, source, attribution and available start/end timestamps. Missing speaker/timing
+values are explicit rather than inferred. Transcript reads have a 60-second overall deadline,
+100-page cap and 2 MiB rendered-document bound; repeated/invalid cursors, an empty transcript,
+upstream failures or incomplete pagination admit no document. Summary imports never fetch transcripts;
+private note fields and attachments are never retained. Granola's access policy can deny transcript
+reads with a sanitized 403; saved-key rejection stays 409. Summary and transcript have independent
+idempotent mappings and filenames. Identical content is stable; repeats do not refresh an import.
+Imported files are readable by deal readers and processed by OpenAI like ordinary uploads.
+
+Schema 8 adds content-kind scoping to the two Granola tables introduced in schema 7; earlier schemas are rejected intact. Deployment requires a drained explicit
+`reset_postgres --confirm-reset` under the MVP policy; startup never resets or migrates populated
+schemas. This feature's implementation/testing does not reset the development database.
+
+Published [access guidance](https://docs.granola.ai/introduction) requires eligible Business/Enterprise
+access and allowed scopes. The [Platform Terms](https://www.granola.ai/static/Granola-Platform-Terms-2025-12-19.pdf)
+(December 2025, §§3.1–3.2, 3.4–3.6) place credential security, data rights and third-party integration
+responsibility on the customer. Source review does not establish customer-specific approval;
+applicable terms and meeting-sharing rights remain rollout checks. No authorized live account was
+provided: tests use synthetic data and loopback providers; live account eligibility and a real
+end-to-end import remain unverified. See the [reviewed implementation plan](../plans/granola-integration-plan.md).
+
 ## 8. Backend architecture
 
 ### 8.1 Startup and composition root
@@ -1747,13 +1848,17 @@ request layers do not reach repositories or concrete adapters, domain routers bi
 state before composition, domain code does not read ambient configuration, and cross-domain
 imports use public facades instead of another domain's private layers.
 
-Request validation runs in handlers before product work. Reusable request checks live in
-handler-owned `handler/validate.rs` modules; multipart extraction and streaming bounds live in
-handler-owned `upload.rs` modules. Assistant models contain data rather than HTTP validators,
+Request validation functions live in each feature's `validate.rs` beside `handler.rs`, declared by
+the feature's `mod.rs`. Handlers call them directly before invoking services; the sibling file is
+part of the HTTP handler layer. Do not create a `handler/` directory just for validation. Existing
+nested validation modules are legacy layouts, not a pattern for new code. Multipart extraction and
+streaming bounds live in handler-owned `upload.rs` modules. Assistant models contain data rather than HTTP validators,
 membership routes only compose handlers, and the WM AI adapter serializes validated requests
 rather than deciding whether incoming fields are valid. Shared pure attachment/path parsers use
 `validate.rs` and carry no HTTP error types. Architecture tests reject HTTP extraction/error
-dependencies in domain models, services, and repositories and handler dependencies in services.
+dependencies in domain models, services, and repositories and imports/calls to request-validation
+helpers from those layers. Shared HTTP-independent parsers and state-dependent integrity checks
+retain their own layer ownership.
 
 Authentication and initial resource authorization happen at the HTTP boundary: shared middleware
 checks bearer/header/session/path policy, while handler-owned checks cover body-selected values.
@@ -1781,7 +1886,7 @@ service, model, table, or product capability.
 | `research` | Implemented WM AI transport workflows when configured; broader product research remains conceptual |
 | `system` | Public shallow health and static capabilities; development diagnostics/demo routes removed |
 | `user_settings` | Partial client-only preferences; backend scaffold only |
-| `connections` | Partial UI and dormant SharePoint adapter; backend domain scaffold only |
+| `integrations::granola` | Personal Granola key lifecycle, note browsing and explicit deal imports; shared web/desktop connection, paginated browsing and summary/raw-transcript import UI; SharePoint adapter remains dormant |
 | `assistant::chat` | Implemented PostgreSQL-backed OpenAI text threads for all chats when configured |
 | `assistant::agent` | Future conceptual owner for tools, reasoning/output-item state, and agent lifecycle; no module or route yet |
 | `identity` | Implemented password verification, sessions and resource-access boundary |
@@ -1922,9 +2027,9 @@ This is a coordinated API compatibility change across Axum, web and desktop, ret
 deal codes are rejected with a sanitized HTTP 400; independent chat/job statuses are unchanged.
 Use a fresh PostgreSQL database; leave old SQLite data and retired graph stores alone.
 Load matching clients, sign up again and recreate data. No status conversion or automatic downgrade is provided. See
-[fresh storage and recovery](#91-shared-postgresql-schema-version-6).
+[fresh storage and recovery](#91-shared-postgresql-schema-version-8).
 
-### 9.1 Shared PostgreSQL schema version 6
+### 9.1 Shared PostgreSQL schema version 8
 
 The pinned pgvector 0.4.2 Rust adapter uses SQLx 0.8.6 and an explicitly provisioned
 `quarry_extensions.vector` 0.8.6 server extension. Types/operators are qualified and vectors are
@@ -1979,7 +2084,9 @@ schema currently contains:
 | `document_chunks` | Complete text, vector(D), spans and generated GIN lexical channel | Atomic SQL publication and exact cosine retrieval |
 | `document_jobs` | Bounded immutable inputs, attempts, leases, sequence, image checkpoint and terminal result | Durable worker, exact replay and polled SSE |
 | `document_input_identities` | Unique scoped content-hash claim and winning logical file | Concurrent upload identity convergence |
-| `quarry_schema_version` | Source checksum and catalog fingerprint | Schema version 3 validation |
+| `granola_connections` | One encrypted personal Granola credential per Quarry user | Owner-only lifecycle; cascades with the user |
+| `granola_imports` | Unique deal/note/content-kind mapping to a durable document input identity and admitted job | Atomic mapping/admission; cascades with the deal/input identity |
+| `quarry_schema_version` | Source checksum and catalog fingerprint | Schema version 8 validation |
 
 Key invariants include:
 
@@ -2006,7 +2113,7 @@ Key invariants include:
 - blobs cascade from versions; files/versions cascade through their children
 - archiving a deal retains its file records
 
-PostgreSQL schema version 6 includes the former marker-18 layout, bounded content revisions,
+PostgreSQL schema version 8 includes the former marker-18 layout, bounded content revisions,
 durable deal lifecycle guards, complete document/notebook search artifacts and template
 embedding profiles/typed vector pairs (replacing schema 4's template BYTEA vectors and
 caller-clock lease text), removes template app registration/memberships and requires a user owner, with
@@ -2017,10 +2124,10 @@ field frequencies. Corpus count and token totals are computed in the search snap
 shared lexical statistics row or write trigger. Template insertion order uses an explicit generated `catalog_sequence`.
 `quarry_schema_version` records the schema version, source checksum and live catalog fingerprint.
 
-Startup creates an empty selected schema or validates schema 6, checksum/catalog, owned indexes,
+Startup creates an empty selected schema or validates schema 8, checksum/catalog, owned indexes,
 extension readiness, ownership, complete document/notebook search sets and template pair integrity.
 The schema renders two vector dimension families: the shared document/notebook dimension and the
-independent template dimension. Schema 4 and 5 databases are refused; select a fresh database or run the
+independent template dimension. Schema 4, 5 and 6 databases are refused; select a fresh database or run the
 explicit reset. Unknown layouts fail without
 deletion. The explicit `reset_postgres --confirm-reset` utility implements the user-authorized MVP
 rebuild: it refuses unrelated objects and active writers, then drops/recreates recognized product
@@ -2302,6 +2409,7 @@ pins it to the loopback API.
 | `QUARRY_DATABASE_MAX_CONNECTIONS` | 16; integer 2–128 (one connection retains writer ownership) |
 | `QUARRY_DATABASE_ACQUIRE_TIMEOUT_SECONDS` | 5; integer 1–60 |
 | `QUARRY_DATABASE_STATEMENT_TIMEOUT_SECONDS` | 30; integer 1–300; also bounds lock waits and idle transactions |
+| `QUARRY_GRANOLA_ENCRYPTION_KEY` | Optional standard base64 encoding of 32 random bytes for AES-256-GCM personal Granola credentials; absent disables capability, malformed fails startup; server-only secret |
 | `QUARRY_PROMPTS_DIR` | `prompts`; relative to the backend process working directory; must contain the four startup-validated catalog assets |
 | `QUARRY_EMBEDDING_DIMENSION` | `1536`; integer 1–16000 shared by document/notebook PostgreSQL vector columns and ingestion/query embedding validation. Template vectors use `OPENAI_SLIDE_EMBEDDING_DIMENSIONS` (1–16000, default 1536) as an independent typed column family. Either change selects a different schema checksum and requires a fresh/reset SQL target |
 | `QUARRY_HYBRID_SEARCH_ENABLED` | `false`; explicit hybrid rollout switch; requires reviewed disposable performance/relevance evidence |
@@ -2483,7 +2591,7 @@ All fields are required if any one is present:
 
 ### 11.6 Configuration caveats
 
-- No graph store is contacted. Startup validates PostgreSQL schema 6, pgvector, document vector
+- No graph store is contacted. Startup validates PostgreSQL schema 8, pgvector, document vector
   profiles, notebook and template pair integrity, and indexes.
 - Non-empty OpenAI model overrides activate the OpenAI capability group and therefore require
   `OPENAI_API_KEY`; partial configuration fails startup validation. When enabled, OpenAI receives
@@ -2527,8 +2635,8 @@ The following are current facts, not merely future enhancements:
   development choices. Unexpired bearer sessions are restored from local storage; server-side validation remains authoritative.
   The authenticated web fetch wrapper preserves bodyless 204/205/304 responses without
   reconstructing a streamed body, and releases their cancellation tracking immediately.
-- User API-key collection/storage and public profile lookup were removed; AI still uses only
-  server provider keys. Database diagnostics and arbitrary server-path summary routes are removed.
+- Personal Granola API keys are encrypted at rest and scoped to the authenticated user; AI uses
+  server provider keys. Public profile lookup is removed. Database diagnostics and arbitrary server-path summary routes are removed.
 - Data-room responses can expose absolute server roots.
 - Uploaded-file summary remains available behind authentication; server-path summary access is disabled.
 - Server HTTP is plaintext unless an external deployment layer terminates TLS.
@@ -2795,7 +2903,7 @@ enabled until the replacement is ready. This change does not publish the workflo
 | Tenancy | Authenticated deal roles and canonical scoped document authorization | Organization tenancy remains absent |
 | User secrets | Private Argon2id hashes and token digests; no per-user provider key | Client bearer sessions are cached in local storage until expiry/logout; AI uses server credentials |
 | Desktop onboarding | Tauri loses the flat Axum not-found message | A new desktop user cannot reach the account-creation step |
-| Persistence | Fresh PostgreSQL schema 6 with an explicit guarded MVP reset | No populated-data import/backfill or automatic reset |
+| Persistence | Fresh PostgreSQL schema 8 with an explicit guarded MVP reset | No populated-data import/backfill or automatic reset |
 | Search | Atomic document SQL storage with exact cosine and native GIN ranking | Large-corpus relevance/load and BM25 alternative comparisons remain unmeasured; hybrid stays opt-in |
 | Reindex tooling | One-time scope tool removed after local cutover; exact-byte retry remains | Another legacy store requires offline maintenance; no general rebuild from canonical PostgreSQL data |
 | Logical versioning | Changed-content upload receives a new `file_id` | Normal product ingestion does not create version 2 for a revision |

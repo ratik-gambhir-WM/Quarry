@@ -221,7 +221,7 @@ pub(super) async fn phase<T>(
         success = result.is_ok(),
         error_category = match result.as_ref().err() {
             None => "none",
-            Some(ServiceError::Forbidden) => "forbidden",
+            Some(ServiceError::Forbidden | ServiceError::ProviderForbidden(_)) => "forbidden",
             Some(ServiceError::Unauthorized) => "unauthorized",
             Some(ServiceError::RateLimited) => "rate_limited",
             Some(ServiceError::Validation(_)) => "validation",

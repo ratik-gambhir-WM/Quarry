@@ -26,6 +26,7 @@ import {
   quarryDataGridHeaderClassName,
   quarryDataGridTableClassNames,
 } from "../reui/data-grid/quarry-data-grid";
+import { Button } from "../ui/button";
 import { ViewTransition } from "../ui/ViewTransition";
 import { DealActionsMenu, type DeleteDealTarget } from "./DealActionsMenu";
 
@@ -193,7 +194,7 @@ function linkColumn(
 ): ColumnDef<DataGridFeatures, DealPortfolioView> {
   return {
     accessorKey,
-    header: title,
+    header: () => <span className={quarryDataGridHeaderClassName}>{title}</span>,
     cell: ({ row }) => {
       const href = row.original[accessorKey];
       return href ? (
@@ -227,13 +228,9 @@ export function DealsEmptyState({ onReset, filtered = true }: { onReset: () => v
           ? "Try a different search or return to the full portfolio."
           : "Create a deal using New in the header to start organizing your diligence work."}
       </p>
-      {filtered ? <button
-        className="mt-5 rounded-full border border-outline-variant bg-surface-container-lowest px-4 py-2 text-[12px] font-medium text-text-main transition hover:bg-surface-container-high focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-fixed"
-        onClick={onReset}
-        type="button"
-      >
+      {filtered ? <Button className="mt-5" variant="outline" onClick={onReset} type="button">
         Reset filters
-      </button> : null}
+      </Button> : null}
     </section>
   );
 }
