@@ -6,5 +6,5 @@ export function granolaError(cause: unknown) {
     : status === 404 ? "Choose another note with the requested summary or transcript."
     : status === 503 ? "Try again when Granola is available."
     : "Try again. If an import was accepted, retrying the same note will not create a duplicate.";
-  return { message: `${message} ${next}`, needsConnection: status === 409 };
+  return { message: `${message} ${next}`, needsConnection: status === 409, status };
 }

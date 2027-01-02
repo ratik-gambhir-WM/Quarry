@@ -29,7 +29,13 @@ export function useGranolaNotes() {
       });
       setError(undefined);
     } catch (cause) {
-      if (current()) setError(granolaError(cause));
+      if (current()) {
+        const failure = granolaError(cause);
+        if (cursor !== undefined && failure.status === 400) {
+          setPage((previous) => ({ ...previous, nextCursor: null }));
+          setError({ ...failure, message: "Granola rejected the paging cursor. Retry notes to restart browsing from the beginning." });
+        } else setError(failure);
+      }
     } finally {
       if (current()) { busy.current = false; setLoading(false); }
     }

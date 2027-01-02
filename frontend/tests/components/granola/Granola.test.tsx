@@ -179,6 +179,71 @@ it("reveals already loaded notes before requesting another page", async () => {
   expect(screen.queryByRole("button", { name: "Show more notes" })).toBeNull();
 });
 
+it.each([true, false])("replaces connection-owned notes and dialogs when the key changes (inline: %s)", async (showNotes) => {
+  mount(<GranolaDealPanel deal={savedDeal()} showNotes={showNotes} />);
+  if (showNotes) {
+    await userEvent.click(await screen.findByRole("button", { name: /Meeting summary/ }));
+  } else {
+    await userEvent.click(await screen.findByRole("button", { name: "Import from Granola" }));
+    await userEvent.click(await screen.findByRole("radio", { name: /Meeting summary/ }));
+  }
+  await userEvent.click(screen.getByRole("button", { name: "Import summary" }));
+  await vi.waitFor(() => expect(subscribe).toHaveBeenCalledOnce());
+  const previousEvents = events;
+  const nextNote = { ...firstNote, id: "new-note", title: "New account meeting" };
+  api.getGranolaConnection.mockResolvedValue({ ...connected, connectedAt: "2027-01-02T12:00:00Z" });
+  api.listGranolaNotes.mockResolvedValue({ items: [nextNote], nextCursor: null });
+  act(() => window.dispatchEvent(new Event("focus")));
+  await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(stop).toHaveBeenCalledOnce();
+  act(() => previousEvents.onEvent({ status: "completed", jobId: "job", filename: "meeting.md" }));
+  if (!showNotes) await userEvent.click(screen.getByRole("button", { name: "Import from Granola" }));
+  expect(await screen.findByText("New account meeting")).toBeTruthy();
+  expect(screen.queryByText("Meeting summary")).toBeNull();
+  expect(screen.queryByRole("link", { name: "Open Data Room" })).toBeNull();
+  expect(api.listGranolaNotes).toHaveBeenCalledTimes(2);
+});
+
+it("ignores a previous connection's late note response and preserves notes on unchanged status", async () => {
+  let finishOldPage = (_value: { items: typeof firstNote[]; nextCursor: null }) => {};
+  api.listGranolaNotes.mockImplementationOnce(() => new Promise((resolve) => { finishOldPage = resolve; }));
+  mount(<GranolaDealPanel deal={savedDeal()} showNotes />);
+  await vi.waitFor(() => expect(api.listGranolaNotes).toHaveBeenCalledOnce());
+  api.getGranolaConnection.mockResolvedValue({ ...connected, connectedAt: "2027-01-02T12:00:00Z" });
+  api.listGranolaNotes.mockResolvedValue({ items: [{ ...firstNote, id: "new", title: "New meeting" }], nextCursor: null });
+  act(() => window.dispatchEvent(new Event("focus")));
+  const row = await screen.findByRole("button", { name: /New meeting/ });
+  await act(async () => finishOldPage({ items: [firstNote], nextCursor: null }));
+  expect(screen.queryByText("Meeting summary")).toBeNull();
+  row.focus();
+  await act(async () => window.dispatchEvent(new Event("focus")));
+  expect(api.getGranolaConnection).toHaveBeenCalledTimes(3);
+  expect(api.listGranolaNotes).toHaveBeenCalledTimes(2);
+  expect(document.activeElement).toBe(row);
+});
+
+it.each([400, 503])("retries note paging after %s with the appropriate cursor", async (status) => {
+  const nextNote = { ...firstNote, id: "new", title: "Next meeting" };
+  api.listGranolaNotes
+    .mockResolvedValueOnce({ items: [firstNote], nextCursor: "cursor" })
+    .mockRejectedValueOnce(rejected(status))
+    .mockResolvedValueOnce({ items: [nextNote], nextCursor: null });
+  mount(<GranolaDealPanel deal={savedDeal()} showNotes />);
+  await userEvent.click(await screen.findByRole("button", { name: "Show more notes" }));
+  const alert = await screen.findByRole("alert");
+  if (status === 400) {
+    expect(alert.textContent).toContain("restart browsing");
+    expect(alert.textContent).not.toContain("API key");
+  }
+  expect(screen.getByText("Meeting summary")).toBeTruthy();
+  await userEvent.click(screen.getByRole("button", { name: "Retry notes" }));
+  expect(await screen.findByText("Next meeting")).toBeTruthy();
+  expect(api.listGranolaNotes).toHaveBeenNthCalledWith(2, "cursor");
+  expect(api.listGranolaNotes).toHaveBeenLastCalledWith(status === 400 ? undefined : "cursor");
+  expect(!!screen.queryByText("Meeting summary")).toBe(status !== 400);
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
 it("shows finished-summary guidance for an empty list and retries note errors", async () => {
   api.listGranolaNotes.mockRejectedValueOnce(rejected(503));
   mount(<GranolaDealPanel deal={savedDeal()} showNotes />);

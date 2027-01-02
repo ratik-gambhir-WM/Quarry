@@ -1700,7 +1700,12 @@ returns focus to the inline field. Keys are also discarded when leaving Integrat
 Saved-deal Activity includes a note list below its session calendar; Site Visits offers
 an import dialog. Both use the shared runtime contract and Upload capability. A form-owned hook
 owns connection changes; feature hooks own note paging and import lifecycle. Session/deal/dialog
-lifetimes invalidate late responses and release subscriptions. The shared `followProcessFileJob`
+lifetimes invalidate late responses and release subscriptions. Focus revalidation resets note lists
+and import dialogs when the saved connection's `connectedAt` changes, discarding prior-account
+selections and local tracking. An unchanged connection preserves the mounted list and focus.
+Rejected paging cursors retain visible notes but clear the cursor so Retry notes restarts from
+the first page and replaces the list; transient failures retry the same page.
+The shared `followProcessFileJob`
 function owns upload/import progress, reconnect backoff, stale-stream suppression and synchronous
 terminal replay cleanup; reconnecting never resubmits a document. Closing stops local tracking,
 while accepted jobs continue on the server. Imported/already-imported results link to the Data Room,

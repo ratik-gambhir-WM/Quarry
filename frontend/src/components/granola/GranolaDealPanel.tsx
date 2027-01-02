@@ -42,9 +42,9 @@ function DealPanel({ dealId, canUpload, showNotes }: { dealId: string; canUpload
         </div>
         {state.status === "error" || (ready && !ready.available) ? <Button onClick={refresh}>Retry connection</Button>
           : ready && !ready.connected ? <Link className={buttonVariants()} to={granolaSettingsPath}>Connect Granola</Link>
-          : canImport && !showNotes ? <ImportAction dealId={dealId} /> : null}
+          : canImport && !showNotes ? <ImportAction key={ready?.connectedAt} dealId={dealId} /> : null}
       </header>
-      {canImport && showNotes ? <InlineNotes dealId={dealId} /> : null}
+      {canImport && showNotes ? <InlineNotes key={ready?.connectedAt} dealId={dealId} /> : null}
     </section>
   );
 }
